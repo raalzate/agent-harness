@@ -114,6 +114,9 @@ export function specDelPanel(config = {}) {
     focus: p.focus?.file ? { file: p.focus.file } : null,
     // La BANDEJA («Qué hacer»): el caché que deja el gestor con lo de cada dueño, y el comando que
     // lo refresca en segundo plano cuando envejece. Sin declarar, la pestaña lo dice.
+    // La pestaña «Incremento»: el caché de commits que deja `scripts/increment.mjs` (qué repos son el
+    // producto y quién es el equipo lo declara el repo). Sin `file`, la pestaña no aparece.
+    increment: p.increment?.file ? { file: p.increment.file, command: Array.isArray(p.increment.command) ? p.increment.command : null, maxAgeMinutes: p.increment.maxAgeMinutes ?? 60 } : null,
     inbox: p.inbox?.file ? { file: p.inbox.file, command: Array.isArray(p.inbox.command) ? p.inbox.command : null, maxAgeMinutes: p.inbox.maxAgeMinutes ?? 10 } : null,
     // Cómo se REPARTE lo que el panel encuentra entre la persona y el agente, y cómo se nombra el
     // gestor de ESTE repo. Todo es vocabulario del equipo (quién es «el cliente», qué tipo de ítem

@@ -54,6 +54,7 @@
 | `taxonomy` (y `taxonomy.graphFile`, que escribe `harness-map.mjs --graph`) | `scripts/harness-map.mjs`, el panel (pestaña Salud, misma función `construirMapa`), self-test (10c) |
 | `panel` (y `status`, `incidents`, `tracker`, `tests`, `docs.proseRoots`, `install.activators`, toda clave con `runner`; `panel.memory.promptSources` apunta a otras, como `sdd.routes`) | `scripts/panel/` (lo invoca `scripts/gate.mjs` al final de cada corrida), self-test (11) |
 | `panel.owner`, `panel.doctor`, `panel.focus`, `panel.inbox`, `panel.triage`, `panel.pipeline` | `scripts/panel/leer-fuentes.mjs` (los resuelve), `leer-en-vivo.mjs` y `leer-resumen.mjs` (el Resumen, «Qué hacer», el pipeline), `plantilla.mjs` |
+| `panel.increment` (`file`, `command`, `maxAgeMinutes`, `repos`, `authors`, `exclude`, `skipSubjects`, `days`) | `scripts/increment.mjs` (lee la historia y deja el caché), `scripts/panel/leer-fuentes.mjs` (lo resuelve), `leer-incremento.mjs` (lee el caché y lo relanza), `vista-incremento.mjs` (la pestaña), self-test (11m) |
 | `panel.triage` (`humanPattern`, `decisionPattern`, `containerPattern`, `closurePattern`, `external`, `commands`, `remote`) | `scripts/panel/leer-resumen.mjs` (de quién es cada cosa y con qué comando), `plantilla.mjs` (los prompts), self-test (11l) |
 | `panel.serve` | `scripts/panel/servir.mjs` (el modo en vivo) |
 | `drift.out`, `drift.everyMinutes` | `scripts/panel/servir.mjs` (sólo si `drift.runner` lo nombra a él: corre el barrido y escribe el resultado), `scripts/panel/leer-en-vivo.mjs` (lo muestra en Salud) |

@@ -48,7 +48,8 @@ scripts/library.mjs           la biblioteca: docs indexados por tipo y por base 
 scripts/harness-init.mjs      instalador en otro repo (dry-run por defecto, con perfil de stack)
 scripts/hooks-timing.mjs      el costo del arnés: latencia de cada hook contra su presupuesto
 scripts/deploy.mjs            el único camino de despliegue: dry-run, precondiciones, registro
-scripts/panel/                el panel: salud del arnés + memoria + esta máquina (lo regenera el gate)
+scripts/increment.mjs         el incremento en el código por días y horas (el caché de la pestaña del panel)
+scripts/panel/                el panel: salud del arnés + memoria + esta máquina + incremento (lo regenera el gate)
 plantillas/perfiles/          8 perfiles de stack: hechos del lenguaje, nunca reglas
 plantillas/ examples/ docs/   lo que se copia y lo que se lee
 ```
@@ -116,6 +117,7 @@ npm run status:check   # ¿la bitácora de STATUS.md y los gotchas están sanos?
 npm run drift          # ¿algo se degradó sin que nadie lo tocara? (lo corre drift.yml, semanal)
 npm run panel          # la salud del arnés en una página (el gate ya lo regenera en cada corrida)
 npm run panel:serve    # el panel en vivo, en 127.0.0.1: se regenera solo cuando algo cambia
+npm run increment      # ¿cuánto avanzó el código y cuándo? el caché de la pestaña «Incremento»
 npm run eval           # ¿los frenos aguantan un rodeo y dejan pasar lo inocente? (determinista: en el gate)
 npm run eval:reviewer  # ¿el reviewer encuentra lo que dice encontrar? (caro: fuera del gate)
 npm run eval:ai        # ¿los subagentes aciertan siempre, o a veces? promptfoo, k/n por caso (a mano, al tocar un agente)

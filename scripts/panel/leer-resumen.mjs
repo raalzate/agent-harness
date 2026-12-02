@@ -160,7 +160,7 @@ export function leerBandeja(raiz, spec, ahora = new Date(), lanzar = refrescarDe
   return { ok: true, leidoEn: b.leidoEn ?? null, items: b.items, prs: Array.isArray(b.prs) ? b.prs : [] };
 }
 
-function refrescarDesprendido(raiz, argv) {
+export function refrescarDesprendido(raiz, argv) {
   try {
     const [cmd, ...args] = argv;
     const hijo = spawn(cmd === "node" ? process.execPath : cmd, args, { cwd: raiz, detached: true, stdio: "ignore", windowsHide: true });

@@ -506,6 +506,13 @@
       "invocation": "npm run"
     },
     "tokens": true,
+    "increment": {
+      "$comment": "LA PESTAÑA «INCREMENTO»: cómo avanzó el código por días y por horas (commits, líneas +/−, neto acumulado, por repo, grilla día × hora, ítems de trabajo), del equipo o de todos. `scripts/increment.mjs` lee `git log` de `repos` (`.` = este repo; `<dir>/*` = cada subcarpeta con su `.git`) y deja el caché en `file`; el panel lo relanza desprendido cuando tiene más de `maxAgeMinutes`. Del equipo = `authors` (correos o `@dominio`) + la identidad git de cada repo en esta máquina + `HARNESS_INCREMENT_AUTHORS`. Los ítems salen de `tracker.issuePattern`. `exclude` suma regex de rutas a los defaults (lockfiles, compilado, terceros); `skipSubjects` reemplaza los asuntos que no cuentan (el squash de un PR). Sin `file`, la pestaña no aparece. Ver docs/panel.md.",
+      "file": ".git/harness-increment.json",
+      "command": ["node", "scripts/increment.mjs"],
+      "maxAgeMinutes": 60,
+      "repos": ["."]
+    },
     "$pipeline": "Cómo se dibuja la última corrida del gate en «Ahora»: etapas en orden, cada una con el regex de los nombres de señal que agrupa. Una señal nueva que no case con ninguna sale en «Otras», a la vista.",
     "pipeline": {
       "stages": [

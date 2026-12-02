@@ -754,6 +754,7 @@
         "El burn-down: depende de dónde viva el plan",
         "La memoria: como llega, no como está escrita",
         "El gestor de trabajo, sin conocer ninguna forja",
+        "El incremento: cómo avanzó el código, por días y por horas",
         "Lo que NO hace"
       ]
     },
@@ -813,7 +814,7 @@
       "kind": "table",
       "base": "referencia",
       "title": "Quién lee cada clave",
-      "summary": "Claves del config y los scripts que las leen (54)",
+      "summary": "Claves del config y los scripts que las leen (55)",
       "tables": [
         {
           "heading": "Claves del config y los scripts que las leen",
@@ -821,7 +822,7 @@
             "Clave",
             "Lo leen"
           ],
-          "rows": 54
+          "rows": 55
         }
       ]
     },

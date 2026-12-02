@@ -22,6 +22,30 @@ import {
   saludDelArnes,
   senalesRojas,
 } from "./leer-resumen.mjs";
+import { CSS_INCREMENTO, pestanaIncremento } from "./vista-incremento.mjs";
+
+/**
+ * El avance de cada frente del programa (lo que el adaptador del gestor entrega en `fronts`), con el
+ * total del programa al pie. Es CONTEO de ítems cerrados sobre ítems del frente: la tabla lo dice.
+ */
+export function tablaDeFrentes(frentes) {
+  if (!frentes?.length) return "";
+  const barra = (pct) => `<span class="avance" role="img" aria-label="${pct} por ciento"><span class="avance__lleno avance__lleno--info" style="width:${pct}%"></span></span>`;
+  const fila = (f) => [
+    f.url ? `<a href="${escapar(f.url)}">${escapar(f.titulo)}</a>` : escapar(f.titulo),
+    `${barra(f.pct)} <strong>${f.pct}%</strong>`,
+    String(f.cerrados),
+    String(f.enCurso),
+    String(f.total),
+  ];
+  const total = frentes.reduce((a, f) => a + f.total, 0);
+  const cerrados = frentes.reduce((a, f) => a + f.cerrados, 0);
+  const enCurso = frentes.reduce((a, f) => a + f.enCurso, 0);
+  const pct = total ? Math.round((cerrados / total) * 100) : 0;
+  const pie = ["<strong>Total</strong>", `${barra(pct)} <strong>${pct}%</strong>`, `<strong>${cerrados}</strong>`, `<strong>${enCurso}</strong>`, `<strong>${total}</strong>`];
+  return `<h3>Avance por frente</h3>${tabla(["Frente", "Avance", "Cerrados", "En curso", "Total"], [...frentes.map(fila), pie], "frentes")}
+    <p class="nota">Es conteo de ítems, no esfuerzo: un ítem entregado y no cerrado en el gestor se lee igual que uno sin empezar, y las preguntas abiertas cuentan como alcance.</p>`;
+}
 
 /** El botón que copia la instrucción para el agente. El texto viaja en el atributo, escapado. */
 const botonPrompt = (texto, etiqueta = "Prompt") =>
@@ -682,6 +706,7 @@ function seccionGestor(v, m) {
   const cuerpo = [
     g && !g.ok ? `<p>${chip("no se pudo leer el gestor", "chip--mal")} <code>${escapar(g.error)}</code></p>` : "",
     r ? `<div class="indicadores indicadores--compactos">${indicador(`${r.pct}%`, "cerrado", { tono: "info", detalle: `${r.cerrados} de ${r.total} ítems · conteo, no esfuerzo` })}</div>` : "",
+    g?.ok ? tablaDeFrentes(g.frentes) : "",
     citas.length ? tabla(["Ítem", "Estado hoy", "Título", "Citado en"], filas, "citas") : '<p class="vacio">La memoria no cita ningún ítem de trabajo.</p>',
     cerradas ? `<p>${chip(`${cerradas} de ${citas.length} ya están cerrados`, "chip--mal")} La memoria los nombra como vigentes: conviene releer esas líneas.</p>` : "",
     `<p class="nota">Las citas se extraen con el patrón de referencia del gestor (<code>tracker.issuePattern</code>) sobre ${m.citasFuentes.map((f) => `<code>${escapar(f)}</code>`).join(", ")}. ${
@@ -1884,6 +1909,7 @@ export function renderizarHtml(modelo, opciones = {}) {
     { id: "memoria", nombre: "Memoria", acciones: acciones.memoria, vacio: "La memoria apunta a cosas que existen y entra en el presupuesto.", html: pestanaMemoria(modelo, rutaRaiz) },
     { id: "reglas", nombre: "Reglas", acciones: acciones.reglas, vacio: "Cada principio BLOCKING declara su mecanismo.", html: pestanaReglas(modelo, rutaRaiz) },
     { id: "fuentes", nombre: "Fuentes", acciones: acciones.fuentes, vacio: "Todas las fuentes se leyeron.", html: pestanaFuentes(modelo, rutaRaiz) },
+    { id: "incremento", nombre: "Incremento", html: pestanaIncremento(v?.incremento ?? null) },
   ];
   // CINCO pestañas, no diez (2026-11-10: «combiná esto», tras «me pierdo en ese panel»). Cada una
   // junta secciones que contestan lo mismo; la primera abre sin título y las demás debajo, cada
@@ -1897,6 +1923,8 @@ export function renderizarHtml(modelo, opciones = {}) {
     { id: "salud", nombre: "Salud", partes: ["salud", "estado", "gotchas"] },
     { id: "memoria", nombre: "Memoria", partes: ["memoria", "fuentes"] },
     { id: "reglas", nombre: "Reglas", partes: ["reglas"] },
+    // Cómo avanza el código por días y horas: sólo si el repo declara de dónde leerlo.
+    ...(v?.incremento ? [{ id: "incremento", nombre: "Incremento", partes: ["incremento"] }] : []),
   ].map((p) => {
     const partes = p.partes.map((id) => porId.get(id));
     const total = partes[0].total ?? partes.reduce((n, s) => n + (s.acciones?.length ?? 0), 0);
@@ -1914,7 +1942,7 @@ export function renderizarHtml(modelo, opciones = {}) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Panel del arnés · ${escapar(modelo.proyecto?.nombre || "")}</title>
-<style>${CSS}</style>
+<style>${CSS}${v?.incremento ? CSS_INCREMENTO : ""}</style>
 </head>
 <body data-version="${escapar(modelo.version)}" data-generado="${escapar(v?.generadoEn ?? "")}">
 <header>

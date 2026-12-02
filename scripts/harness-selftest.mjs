@@ -6773,6 +6773,76 @@ if (corre("fuera")) {
     const caido = leerGestor(REPO_ROOT, spec, [], () => ({ status: 1, stdout: "", stderr: "sin credenciales" }));
     if (citas.map((c) => c.id).join(",") === "#7,#12" && leido.ok && leido.items[0].cerrado && !caido.ok && /sin credenciales/.test(caido.error)) ok("panel: las citas salen del patrón del gestor y un gestor caído es «sin dato» con su error");
     else bad("panel: contrato con el gestor", `citas ${citas.map((c) => c.id).join(",")} · leído ${JSON.stringify(leido).slice(0, 120)} · caído ${JSON.stringify(caido).slice(0, 120)}`);
+    // 11m. El INCREMENTO: la pestaña nació en un repo portado y traía su cliente adentro (el prefijo
+    //      de sus repos, `AB#`, su dominio de correo). Lo que se prueba es la máquina con datos de
+    //      cebo: el parser no cuenta lo que no es trabajo (raíz, merge de PR, lockfile, gemelo de un
+    //      rebase), las referencias salen del patrón del gestor, `<dir>/*` encuentra los clones, el
+    //      lector cae con su motivo y relanza el comando, la agregación cuadra con la ventana
+    //      anterior, y la pestaña aparece sólo si el repo la declara.
+    {
+      const inc = await import(pathToFileURL(abs("scripts/increment.mjs")).href);
+      const { leerIncremento, agregar } = await import(url("leer-incremento.mjs"));
+      const { renderizarHtml } = await import(url("plantilla.mjs"));
+      const R = "\x1e", F = "\x1f";
+      const dia = 86400, t0 = 1_800_000_000;
+      const log = [
+        `${R}aaa${F}${F}${t0}${F}ana@equipo.dev${F}importación inicial\n\n10\t0\tsrc/a.js`,
+        `${R}bbb${F}aaa${F}${t0 + dia}${F}ana@equipo.dev${F}cobro PROJ-7 y #12\n\n5\t2\tsrc/a.js\n900\t100\tpackage-lock.json`,
+        `${R}ccc${F}bbb${F}${t0 + dia}${F}ana@equipo.dev${F}cobro PROJ-7 y #12 (rebase)\n\n5\t2\tsrc/a.js\n900\t100\tpackage-lock.json`,
+        `${R}ddd${F}ccc${F}${t0 + 2 * dia}${F}otro@afuera.com${F}Merged PR 41: cobro\n\n5\t2\tsrc/a.js`,
+        `${R}eee${F}ddd${F}${t0 + 2 * dia}${F}otro@afuera.com${F}ajuste\n\n1\t1\tsrc/{viejo => nuevo}/b.js`,
+      ].join("\n");
+      const c = inc.parsearLog(log, "repo-x", { propios: ["@equipo.dev"], patron: "(^|[^A-Za-z0-9_])(#[0-9]+|[A-Z]+-[0-9]+)" });
+      const okParser = c.length === 2 && c[0].a === 5 && c[0].d === 2 && c[0].f === 1 && c[0].n === 1 && c[0].w.join(",") === "#12,PROJ-7" && c[1].n === 0 && c[1].w.length === 0;
+      if (okParser) ok("incremento: el parser no cuenta raíz, squash de PR, lockfile ni gemelo de rebase, y las referencias salen del patrón del gestor");
+      else bad("incremento: parser", JSON.stringify(c).slice(0, 240));
+
+      const ws = temporal("harness-incremento-");
+      try {
+        for (const d of ["clones/uno/.git", "clones/dos/.git", "clones/sin-git"]) fs.mkdirSync(path.join(ws, d), { recursive: true });
+        fs.mkdirSync(path.join(ws, ".git"));
+        const repos = inc.resolverRepos(ws, [".", "clones/*", "no-existe/*"]).map((r) => r.nombre);
+        if (repos.join(",") === `${path.basename(ws)},dos,uno`) ok("incremento: `repos` resuelve `.` y `<dir>/*` (sólo las subcarpetas con `.git`)");
+        else bad("incremento: repos", repos.join(","));
+
+        let lanzado = null;
+        const spec = { file: ".git/inc.json", command: ["node", "x.mjs"], maxAgeMinutes: 60 };
+        const sinDatos = leerIncremento(ws, spec, new Date(), (_r, argv) => (lanzado = argv));
+        escribir(ws, ".git/inc.json", JSON.stringify({ generado: t0 + 3 * dia, tzMin: 0, repos: [{ repo: "repo-x", commits: 2 }], commits: c }));
+        const conDatos = leerIncremento(ws, spec, new Date(), () => {});
+        if (!sinDatos.ok && /todavía no hay datos/.test(sinDatos.error) && lanzado?.join(" ") === "node x.mjs" && conDatos.ok && conDatos.commits.length === 2) ok("incremento: sin caché es «sin dato» con su motivo y relanza el comando; con caché lo lee");
+        else bad("incremento: lector", `sin datos ${JSON.stringify(sinDatos)} · lanzado ${lanzado} · con datos ${conDatos.ok}`);
+
+        const ag = agregar(c, { hasta: t0 + 2 * dia + 3600, dias: 2, tzMin: 0 });
+        const delEquipo = agregar(c, { hasta: t0 + 3 * dia, dias: 7, tzMin: 0, soloNuestros: true });
+        if (ag.actual.commits === 2 && ag.actual.neto === 3 && ag.porDia.length === 2 && ag.porDia.at(-1).acumulado === 3 && delEquipo.actual.commits === 1 && delEquipo.workItems.length === 2) ok("incremento: la agregación cuadra (ventana, neto acumulado, sólo el equipo, ítems)");
+        else bad("incremento: agregación", JSON.stringify(ag.actual));
+
+        // Con la capa en vivo REAL de este repo (como la arma `generar.mjs`), sin sondas ni red: un
+        // modelo a mano se desactualiza con cada sección nueva del panel.
+        const { construirEnVivo } = await import(url("leer-en-vivo.mjs"));
+        const { specDelPanel } = await import(url("leer-fuentes.mjs"));
+        const base = construirModelo(REPO_ROOT, { config, settings });
+        const vivo = await construirEnVivo(REPO_ROOT, base, { ...specDelPanel(config), probes: [], tracker: null, inbox: null, increment: null }, { settings, config, historialPrevio: [], sonda: async () => ({ viva: false }) });
+        const modeloCon = (incremento) => renderizarHtml({ ...base, enVivo: { ...vivo, incremento } });
+        const con = modeloCon(conDatos);
+        const sin = modeloCon(null);
+        if (/data-pestana="incremento"/.test(con) && /id="inc-modelo"/.test(con) && !/data-pestana="incremento"/.test(sin)) ok("incremento: la pestaña aparece con datos y no aparece sin `panel.increment`");
+        else bad("incremento: pestaña", `con: ${/data-pestana="incremento"/.test(con)} · sin: ${/data-pestana="incremento"/.test(sin)}`);
+      } catch (e) {
+        bad("incremento", e.stack?.split("\n").slice(0, 3).join(" · ") ?? String(e));
+      } finally {
+        fs.rmSync(ws, { recursive: true, force: true });
+      }
+
+      // El avance POR FRENTE (`fronts` del adaptador del gestor): uno que no cuadra se descarta
+      // entero, y la tabla lleva el total al pie.
+      const { tablaDeFrentes } = await import(url("plantilla.mjs"));
+      const conFrentes = leerGestor(REPO_ROOT, spec, [], () => ({ status: 0, stdout: JSON.stringify({ items: [], fronts: [{ id: "E1", title: "Pagos", total: 4, closed: 1, inProgress: 2 }, { id: "E2", title: "Roto", total: 2, closed: 5 }] }), stderr: "" }));
+      const tablaF = conFrentes.ok ? tablaDeFrentes(conFrentes.frentes) : "";
+      if (conFrentes.ok && conFrentes.frentes.length === 1 && conFrentes.frentes[0].pct === 25 && /Pagos/.test(tablaF) && /Total/.test(tablaF) && !/Roto/.test(tablaF)) ok("panel: el avance por frente sale del gestor y un frente que no cuadra se descarta");
+      else bad("panel: avance por frente", JSON.stringify(conFrentes).slice(0, 200));
+    }
   }
 }
 
