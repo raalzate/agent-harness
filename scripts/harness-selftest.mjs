@@ -31,6 +31,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 // El mismo helper que usan el hook y el lint: comparar contra la lista DECLARADA dejaba pasar
@@ -1447,6 +1448,42 @@ if (corre("estado") && hookFiles.has("gate-stop.mjs") && config.gate?.marker) {
       if (respaldoPreguntaReal === null) fs.rmSync(preguntaReal, { force: true });
       else fs.writeFileSync(preguntaReal, respaldoPreguntaReal);
     }
+  }
+}
+
+// 3e-ter-bis. La marca del gate POR SESIÓN. `.git/gate-dirty` era una sola para todas las sesiones de
+// la raíz: con otra sesión editando en el mismo árbol, su edición volvía a poner la marca y gate-stop
+// frenaba para siempre a quien ya tenía el gate verde. Ahora la marca lista cada archivo
+// con la sesión que lo editó y su huella; gate-stop frena solo por lo de ESTA sesión y dice qué falta;
+// una marca vieja (texto sin dueño) sigue frenando a todos, como antes.
+if (corre("estado") && hookFiles.has("gate-stop.mjs") && hookFiles.has("post-edit-check.mjs") && config.gate?.marker && (config.gate?.codeGlobs ?? []).length && (config.gate?.codeExtensions ?? []).length) {
+  const estado = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "harness-marca-sesion-")));
+  const caso = (cond, nombre, falla) => (cond ? ok(`marca por sesión: ${nombre}`) : bad(`marca por sesión: ${nombre}`, falla));
+  const conEstado = (hook, payload) => {
+    const r = spawnSync("node", [abs(`.claude/hooks/${hook}`)], { input: JSON.stringify({ cwd: REPO_ROOT, ...payload }), encoding: "utf8", env: { ...process.env, HARNESS_STATE_DIR: estado } });
+    return { status: r.status, salida: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  };
+  const marca = path.join(estado, String(config.gate.marker).replace(/^\.git\//, ""));
+  const archivo = `${config.gate.codeGlobs[0].replace(/\/$/, "")}/ejemplo-selftest${config.gate.codeExtensions[0]}`;
+  try {
+    conEstado("post-edit-check.mjs", { hook_event_name: "PostToolUse", tool_name: "Write", session_id: "sesion-a", tool_input: { file_path: abs(archivo), content: "" } });
+    let leida = null;
+    try { leida = JSON.parse(fs.readFileSync(marca, "utf8")); } catch { /* queda null */ }
+    caso(leida?.archivos?.[archivo]?.sesion === "sesion-a", "post-edit-check anota el archivo con la sesión que lo editó", `marca: ${fs.existsSync(marca) ? fs.readFileSync(marca, "utf8").slice(0, 160) : "(no existe)"}`);
+
+    const ajena = conEstado("gate-stop.mjs", { hook_event_name: "Stop", stop_hook_active: false, session_id: "sesion-b" });
+    caso(ajena.status === 0, "gate-stop NO frena a otra sesión por cambios ajenos", `exit ${ajena.status}: ${ajena.salida.slice(0, 160)}`);
+
+    const propia = conEstado("gate-stop.mjs", { hook_event_name: "Stop", stop_hook_active: false, session_id: "sesion-a" });
+    caso(propia.status === 2 && propia.salida.includes(archivo), "gate-stop frena a la sesión dueña y nombra el archivo sin medir", `exit ${propia.status}: ${propia.salida.slice(0, 200)}`);
+
+    fs.writeFileSync(marca, "selftest");
+    const vieja = conEstado("gate-stop.mjs", { hook_event_name: "Stop", stop_hook_active: false, session_id: "sesion-b" });
+    caso(vieja.status === 2, "una marca vieja (texto sin dueño) sigue frenando a cualquier sesión", `exit ${vieja.status}`);
+  } catch (e) {
+    bad("marca por sesión", e.stack?.split("\n").slice(0, 3).join(" · ") ?? String(e));
+  } finally {
+    fs.rmSync(estado, { recursive: true, force: true });
   }
 }
 
@@ -3729,6 +3766,48 @@ if (enParte("reglas") && config.portablePaths) {
   }
 }
 
+// 4e-bis. El lint no entra a un checkout ANIDADO (una carpeta con su propio `.git`: un worktree de
+//     agente, un clon). Lo recorría entero: en un repo portado con 18 worktrees de agente dentro de la raíz el lint leía el
+//     repo ~19 veces y tardaba 5,5 min en cada gate (2026-11-25), además de poder ponerse rojo por una
+//     copia vieja. Que git lo ignore no alcanza: el barrido es por disco, no por el índice.
+if (enParte("reglas")) {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "harness-lint-anidado-")));
+  try {
+    for (const d of ["scripts", ".claude/hooks", "propio", "anidado/copia", "clon"]) fs.mkdirSync(path.join(tmp, d), { recursive: true });
+    fs.copyFileSync(abs("scripts/repo-lint.mjs"), path.join(tmp, "scripts", "repo-lint.mjs"));
+    fs.copyFileSync(abs(".claude/hooks/harness.mjs"), path.join(tmp, ".claude", "hooks", "harness.mjs"));
+    fs.writeFileSync(
+      path.join(tmp, ".claude", "harness.config.json"),
+      JSON.stringify({
+        lint: { sourceExtensions: [".mjs"] },
+        patterns: [{ id: "CEBO", pattern: "PALABRA_PROHIBIDA_DEL_CEBO", appliesTo: "\\.mjs$", message: "cebo del self-test" }],
+      }),
+    );
+    const cebo = "export const x = 'PALABRA_PROHIBIDA_' + 'DEL_CEBO'; // PALABRA_PROHIBIDA_DEL_CEBO\n";
+    // Un worktree lleva un ARCHIVO `.git`; un clon, una carpeta: los dos son checkouts ajenos.
+    fs.writeFileSync(path.join(tmp, "anidado", "copia", ".git"), "gitdir: /en/otra/parte\n");
+    fs.writeFileSync(path.join(tmp, "anidado", "copia", "viejo.mjs"), cebo);
+    fs.mkdirSync(path.join(tmp, "clon", ".git"));
+    fs.writeFileSync(path.join(tmp, "clon", "ajeno.mjs"), cebo);
+    const lintEn = () => {
+      const r = spawnSync(process.execPath, [path.join(tmp, "scripts", "repo-lint.mjs")], { cwd: tmp, encoding: "utf8" });
+      return { status: r.status, out: `${r.stdout}${r.stderr}` };
+    };
+    const sinPropio = lintEn();
+    if (sinPropio.status === 0 && !/viejo\.mjs|ajeno\.mjs/.test(sinPropio.out)) ok("lint: no entra a un checkout anidado (worktree con archivo `.git`, clon con carpeta `.git`)");
+    else bad("lint: no entra a un checkout anidado", `exit ${sinPropio.status}: ${sinPropio.out.trim().slice(0, 240)}`);
+    // Y sigue mordiendo lo propio: sin esto, «no ver nada» también pasaría el caso de arriba.
+    fs.writeFileSync(path.join(tmp, "propio", "mio.mjs"), cebo);
+    const conPropio = lintEn();
+    if (conPropio.status === 1 && /propio\/mio\.mjs.*\[CEBO\]/.test(conPropio.out) && !/viejo\.mjs|ajeno\.mjs/.test(conPropio.out)) ok("lint: el mismo cebo en un archivo PROPIO sí es rojo");
+    else bad("lint: el cebo en un archivo propio es rojo", `exit ${conPropio.status}: ${conPropio.out.trim().slice(0, 240)}`);
+  } catch (e) {
+    bad("lint: checkout anidado", e.stack?.split("\n").slice(0, 3).join(" · ") ?? String(e));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 // 4f. El arnés no escribe temporales dentro del árbol de fuentes. En el abanico esto corre
 //     mientras las otras partes siguen trabajando, así que el padre lo repite al final, con
 //     todas terminadas: es la única pasada que ve lo que dejó CUALQUIER parte (P7).
@@ -4328,14 +4407,18 @@ if (enParte("reglas") && fs.existsSync(abs("scripts/gate.mjs")) && fs.existsSync
           command: "npm run gate",
           marker: ".git/gate-dirty",
           lock: false,
+          inputsIgnore: ["src/gen/"],
+          inputsIgnoreKeys: ["datos.vencidos"],
           signals: [
             { name: "cacheable", paths: ["src/"], command: cuenta("cacheable"), why: "cebo" },
+            { name: "lee-config", paths: [".claude/harness.config.json"], command: cuenta("lee-config"), why: "cebo" },
             { name: "sin-paths", command: cuenta("sin-paths"), why: "cebo" },
             { name: "de-afuera", paths: ["src/"], cache: false, command: cuenta("de-afuera"), why: "cebo" },
           ],
         },
         panel: { enabled: false },
         status: { file: "STATUS.md", events: { journal: ".git/journal.jsonl" } },
+        datos: { vencidos: [] },
       }),
     );
     fs.writeFileSync(path.join(tmp, "src", "a.js"), "1");
@@ -4363,8 +4446,56 @@ if (enParte("reglas") && fs.existsSync(abs("scripts/gate.mjs")) && fs.existsSync
     gate();
     caso(n("cacheable") === 2, "commitear lo ya medido sin cambiar su contenido NO la vuelve a correr (la firma es por contenido)", `cacheable corrió ${n("cacheable")} vez/veces`);
 
+    // Un archivo GENERADO (`gate.inputsIgnore`) no es entrada de ninguna señal: en un repo portado,
+    // regenerar el índice de la biblioteca tras un cambio de documentación volvía a correr 11 min de
+    // self-tests que no lo leen. Ignorado = ni invalida la caché ni vuelve relevante la señal en `changed`.
+    fs.mkdirSync(path.join(tmp, "src", "gen"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "src", "gen", "indice.json"), "{}");
+    gate();
+    caso(n("cacheable") === 2, "tocar un archivo de `gate.inputsIgnore` NO la vuelve a correr", `cacheable corrió ${n("cacheable")} vez/veces`);
+    const plan = gate("changed", "--plan");
+    caso(!/▶ cacheable/.test(plan.stdout), "en `changed`, un archivo ignorado no vuelve relevante a la señal", plan.stdout.trim().split("\n").slice(-4).join(" · "));
+    fs.writeFileSync(path.join(tmp, "src", "a.js"), "3");
+    gate();
+    caso(n("cacheable") === 3, "con `inputsIgnore`, tocar una entrada real la sigue volviendo a correr", `cacheable corrió ${n("cacheable")} vez/veces`);
+
+    // Una CLAVE de datos de la config (`gate.inputsIgnoreKeys`) tampoco es entrada: tocar una lista
+    // de excepciones conocidas volvía a correr 20 min de señales que leen las reglas, no esos datos.
+    // Cualquier otra clave de la config sí la vuelve a correr.
+    const cfgPath = path.join(tmp, ".claude", "harness.config.json");
+    const conCfg = (mutar) => { const c = JSON.parse(fs.readFileSync(cfgPath, "utf8")); mutar(c); fs.writeFileSync(cfgPath, JSON.stringify(c)); };
+    const leeAntes = n("lee-config");
+    conCfg((c) => { c.datos.vencidos = ["x|1"]; });
+    gate();
+    caso(n("lee-config") === leeAntes, "tocar solo una clave de `gate.inputsIgnoreKeys` NO vuelve a correr una señal que lee la config", `lee-config corrió ${n("lee-config") - leeAntes} vez/veces de más`);
+    conCfg((c) => { c.otra = 1; });
+    gate();
+    caso(n("lee-config") === leeAntes + 1, "tocar cualquier otra clave de la config SÍ la vuelve a correr", `lee-config corrió ${n("lee-config") - leeAntes} vez/veces de más`);
+
     gate("--no-cache");
-    caso(n("cacheable") === 3, "`--no-cache` mide en frío aunque las entradas no cambien", `cacheable corrió ${n("cacheable")} vez/veces`);
+    caso(n("cacheable") === 4, "`--no-cache` mide en frío aunque las entradas no cambien", `cacheable corrió ${n("cacheable")} vez/veces`);
+
+    // El gate verde borra de la marca SOLO lo que midió: lo editado MIENTRAS corría queda marcado.
+    // Antes borraba la marca entera al terminar, aunque alguien hubiera editado a mitad de la corrida.
+    const marcaGate = path.join(tmp, ".git", "gate-dirty");
+    const huella = (rel) => createHash("sha1").update(fs.readFileSync(path.join(tmp, rel))).digest("hex").slice(0, 16);
+    fs.writeFileSync(path.join(tmp, "src", "b.js"), "b1");
+    fs.writeFileSync(marcaGate, JSON.stringify({ v: 1, archivos: { "src/a.js": { sesion: "s", huella: huella("src/a.js") } } }));
+    conCfg((c) => {
+      c.gate.signals.push({
+        name: "edita-a-mitad",
+        command: ["node", "-e", `const fs=require('fs');fs.writeFileSync('src/b.js','b2');const m=JSON.parse(fs.readFileSync('.git/gate-dirty','utf8'));m.archivos['src/b.js']={sesion:'s',huella:'cambio'};fs.writeFileSync('.git/gate-dirty',JSON.stringify(m))`],
+        why: "cebo",
+      });
+    });
+    const conEdicion = gate("--no-cache");
+    let resto = null;
+    try { resto = JSON.parse(fs.readFileSync(marcaGate, "utf8")); } catch { /* queda null */ }
+    caso(
+      /GATE VERDE/.test(conEdicion.stdout) && resto && !resto.archivos["src/a.js"] && resto.archivos["src/b.js"],
+      "el gate verde borra lo que midió y deja marcado lo editado mientras corría",
+      `marca: ${fs.existsSync(marcaGate) ? fs.readFileSync(marcaGate, "utf8").slice(0, 160) : "(borrada entera)"}`,
+    );
 
     // Un nombre con un byte no ASCII: git lo lista entrecomillado y escapado salvo que se le pida
     // que no. Así escrito no casaba con ningún `paths`, su edición no entraba en la firma y el gate
@@ -4441,6 +4572,38 @@ if (enParte("reglas") && fs.existsSync(abs("scripts/gate.mjs")) && fs.existsSync
     const espera = Date.now() + 5000;
     while (Date.now() < espera) spawnSync(process.execPath, ["-e", "setTimeout(()=>{},250)"]);
     caso(!fs.existsSync(path.join(tmp, ".git", "nieto.vivo")), "el corte alcanza al árbol: el nieto no sobrevive al hijo colgado", "el nieto escribió `.git/nieto.vivo` después del corte");
+
+    // Un HUÉRFANO que heredó el pipe de la señal: su padre murió antes del corte, así que el corte
+    // del árbol no lo alcanza y el pipe sigue abierto mientras viva. El gate no puede esperar el
+    // `close` de ese pipe: el 2026-11-24 el sandbox dejó huérfanos así y el gate quedó parado
+    // 25 min después de cortar la e2e. El huérfano vive 40 s; el gate tiene que salir mucho antes.
+    const huerfano = "setTimeout(()=>{},40000)";
+    // El huérfano arranca FUERA de la carpeta temporal: en Windows un proceso vivo cuyo cwd es esa
+    // carpeta impide borrarla (EPERM en el `rmSync` del final).
+    const intermedio = `require('child_process').spawn(process.execPath,['-e',${JSON.stringify(huerfano)}],{stdio:['ignore','inherit','inherit'],detached:true,cwd:require('os').homedir()}).unref();process.exit(0)`;
+    const conHuerfano = `require('child_process').spawn(process.execPath,['-e',${JSON.stringify(intermedio)}],{stdio:['ignore','inherit','inherit']});setInterval(()=>{},1000)`;
+    fs.writeFileSync(
+      path.join(tmp, ".claude", "harness.config.json"),
+      JSON.stringify({
+        gate: {
+          command: "npm run gate",
+          marker: ".git/gate-dirty",
+          lock: false,
+          signals: [{ name: "huerfana", lane: "uno", timeoutMinutes: 0.02, command: ["node", "-e", conHuerfano], why: "cebo" }],
+        },
+        panel: { enabled: false },
+        status: { file: "STATUS.md", events: { journal: ".git/journal.jsonl" } },
+      }),
+    );
+    const t1 = Date.now();
+    const conPipe = gate();
+    const tardoHuerfano = Date.now() - t1;
+    const registroHuerfano = JSON.parse(fs.readFileSync(path.join(tmp, ".git", "harness-gate.json"), "utf8"));
+    caso(
+      conPipe.status === 1 && tardoHuerfano < 25000 && /COLGADA/.test(registroHuerfano.senales.huerfana?.motivo ?? ""),
+      "cortada la señal, un huérfano que heredó su pipe no deja al gate esperando: sale ROJO con «COLGADA»",
+      `exit ${conPipe.status} · ${tardoHuerfano} ms · motivo ${registroHuerfano.senales.huerfana?.motivo}`,
+    );
 
     configurar("diez");
     const malo = gate();

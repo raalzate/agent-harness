@@ -11,6 +11,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 /** Raíz del repo: dos niveles arriba de .claude/hooks/ (fileURLToPath: rutas con espacios). */
@@ -460,13 +461,59 @@ export function underAny(relPath, prefixes) {
 export const esSonda = () => process.env.HARNESS_PROBE === "1";
 
 /** Marca que hay código editado sin gate verde (lo lee el hook Stop). */
-export function markGateDirty(config) {
+/**
+ * La marca del gate POR SESIÓN: `{ v: 1, archivos: { <rel>: { sesion, huella, fecha } } }`. Era un
+ * solo timestamp para todas las sesiones de la raíz, y con otra sesión editando en el mismo árbol su
+ * edición volvía a poner la marca y gate-stop frenaba para siempre a quien ya tenía el gate verde. Con el archivo y su huella, el gate borra solo lo que midió y gate-stop frena solo por
+ * lo de la sesión que cierra. Una marca con otro contenido (la de antes, o la de un test) es «vieja»:
+ * sin dueño conocido, frena a todos.
+ */
+export function huellaArchivo(rel) {
+  try {
+    return createHash("sha1").update(fs.readFileSync(path.join(REPO_ROOT, rel))).digest("hex").slice(0, 16);
+  } catch {
+    return "-";
+  }
+}
+
+/** La marca leída: `null` si no hay, `{ vieja: true }` si no es del formato por sesión. */
+export function leerMarcaGate(config) {
+  const marker = config?.gate?.marker;
+  if (!marker) return null;
+  let texto;
+  try {
+    texto = fs.readFileSync(rutaDeEstado(marker), "utf8");
+  } catch {
+    return null;
+  }
+  try {
+    const m = JSON.parse(texto);
+    if (m && m.v === 1 && m.archivos && typeof m.archivos === "object") return { vieja: false, archivos: m.archivos };
+  } catch {
+    /* no es JSON: marca vieja */
+  }
+  return { vieja: true, archivos: {} };
+}
+
+export function escribirMarcaGate(config, archivos) {
+  const marker = config?.gate?.marker;
+  if (!marker) return;
+  const abs = rutaDeEstado(marker);
+  if (!Object.keys(archivos).length) return fs.rmSync(abs, { force: true });
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, JSON.stringify({ v: 1, archivos }, null, 2));
+}
+
+export function markGateDirty(config, rel = null, sesion = null) {
   const marker = config?.gate?.marker;
   if (!marker || esSonda()) return;
-  const abs = rutaDeEstado(marker);
   try {
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, new Date().toISOString());
+    const previa = leerMarcaGate(config);
+    // Una marca vieja no se pierde: se conserva como entrada sin dueño, que frena a todos.
+    const archivos = previa?.vieja ? { "(marca anterior sin dueño)": { sesion: null, huella: "?", fecha: null } } : { ...(previa?.archivos ?? {}) };
+    const clave = rel ?? "(escritura amplia sin archivo)";
+    archivos[clave] = { sesion: sesion ?? null, huella: rel ? huellaArchivo(rel) : `amplia:${Date.now()}`, fecha: new Date().toISOString() };
+    escribirMarcaGate(config, archivos);
   } catch {
     /* si no se puede marcar, el gate sigue siendo responsabilidad del agente */
   }

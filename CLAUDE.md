@@ -103,6 +103,7 @@ señal `library index (docs)` del gate lo exige. Guía: `docs/biblioteca.md`.
 ```bash
 npm run gate           # EL entregable: self-test · link-check · lint · artefactos · banco
 npm run gate:changed   # mientras arreglás: sólo las señales que tocan lo cambiado (NO entregable)
+npm run gate:changed -- --plan  # antes de correr: qué señales tocan lo cambiado (no corre nada)
 npm run gate:retry     # sólo las rojas de la última corrida (NO entregable)
 npm run selftest       # ¿los frenos muerden?
 npm run lint           # ¿el repo pasa con las reglas activas?
@@ -124,6 +125,12 @@ npm run ci:investigate # ¿por qué falló CI? corrida, job, línea, y si el gat
 - Lo que no va en el gate porque es caro o depende del reloj vive en un pipeline declarado
   (`runner` en su clave), y el self-test verifica que ese pipeline lo invoque: encendido y sin
   nadie que lo corra es "instalado y muerto" (`docs/guias-y-sensores.md`).
+
+- El gate completo es el entregable, pero **no vuelve a medir lo que el cambio no toca**: cada señal
+  con `paths` se cachea por la huella de sus entradas, y lo generado (`gate.inputsIgnore`) no cuenta
+  como entrada. Así que no se regenera lo que no se tocó: un generador se corre cuando su chequeo
+  dice que quedó viejo por un cambio propio. `gate-stop` frena sólo por el código que editó TU
+  sesión (la marca es por sesión, `docs/gotchas.md`).
 
 - CI (`.github/workflows/ci.yml`) corre **el mismo** `npm run gate`. No mergear en rojo.
 - Pre-commit real: `npm run hooks:install` (`core.hooksPath=.githooks`). Saltarse la verificación

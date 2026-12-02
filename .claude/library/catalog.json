@@ -641,7 +641,11 @@
         "GOTCHA: un hook que no lee todo su stdin tumbó la evaluación determinista en CI",
         "GOTCHA: el commit verde del ciclo con pruebas congeladas salía bloqueado por «test primero»",
         "GOTCHA: el índice regenerado de la biblioteca contaba como código para las prácticas XP",
-        "GOTCHA: una rama con prefijo de carpeta dejó el link-check rojo desde la bitácora"
+        "GOTCHA: una rama con prefijo de carpeta dejó el link-check rojo desde la bitácora",
+        "GOTCHA: una señal cortada por colgada dejó al gate esperando 25 minutos más",
+        "GOTCHA: el lint leía el repo diecinueve veces por los worktrees de agente",
+        "GOTCHA: un cambio de documentación pagaba once minutos de self-test",
+        "GOTCHA: otra sesión en la misma raíz dejaba al hook Stop frenando para siempre"
       ]
     },
     {

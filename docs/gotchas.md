@@ -540,3 +540,56 @@ Regla:   lo que una herramienta del arnés escribe en un documento no puede pone
 Mecanismo: `ramasDeLaBitacora` en `scripts/docs-linkcheck.mjs` (lee la columna del evento, que
          tiene vocabulario cerrado) y el caso «3-bitácora» del self-test, que además exige que una
          ruta muerta en otra fila de la misma bitácora siga roja.
+
+
+### GOTCHA: una señal cortada por colgada dejó al gate esperando 25 minutos más
+
+Síntoma: en un repo portado, el gate cortó la e2e a los 20 min por `timeoutMinutes` y quedó parado
+         25 min más antes de dar el veredicto.
+Causa:   `lanzar()` resolvía sólo en el `close` del hijo, y `close` espera a que se cierren todos
+         los pipes. Los servidores del sandbox eran huérfanos de un padre ya muerto: heredaron el
+         pipe y quedaron fuera del árbol que corta `taskkill /T` (o el grupo de procesos), así que
+         el pipe seguía abierto mientras vivieran.
+Regla:   cortar una señal es cortar también la espera: el gate no puede depender de que un proceso
+         que ya no controla suelte su pipe.
+Mecanismo: tras una gracia corta posterior al corte, `scripts/gate.mjs` suelta su extremo del pipe y
+         la señal queda ROJA con «COLGADA». Caso «un huérfano que heredó su pipe no deja al gate
+         esperando» del self-test (gate colgada): un huérfano de 40 s; rojo antes, verde después.
+
+### GOTCHA: el lint leía el repo diecinueve veces por los worktrees de agente
+
+Síntoma: en un repo portado, la señal de lint pasó de segundos a 5,5 min por gate, y a veces salía
+         roja por un archivo que nadie había tocado en la rama.
+Causa:   `sourceFiles()` de `scripts/repo-lint.mjs` recorre el disco con una lista de nombres, no
+         el índice de git. Con 18 worktrees de agente dentro de la raíz (ignorados por git), leía
+         cada copia entera, viejas incluidas.
+Regla:   una carpeta con su propio `.git` (archivo en un worktree, carpeta en un clon) es otro
+         checkout, no fuente de este repo. Que git la ignore no la esconde de un barrido por disco.
+Mecanismo: `esOtroCheckout` en `sourceFiles()` y los dos casos 4e-bis del self-test: no entra al
+         anidado, y el mismo cebo en un archivo propio sigue siendo rojo.
+
+### GOTCHA: un cambio de documentación pagaba once minutos de self-test
+
+Síntoma: en un repo portado, tocar sólo un `.md` hacía correr los self-tests completos (11 min) en
+         el gate, con la caché por señal activa.
+Causa:   el índice de la biblioteca (`.claude/library/`) se regenera con cada cambio de
+         documentación y caía bajo el `.claude/` que los self-tests declaran en `paths`. Un archivo
+         GENERADO invalidaba la caché de señales que no lo leen. Lo mismo con listas de datos dentro
+         de la config: tocarlas invalidaba todo lo que lee la config.
+Regla:   lo generado no es entrada de ninguna señal; lo verifica su propia señal sin `paths`.
+Mecanismo: `gate.inputsIgnore` y `gate.inputsIgnoreKeys` en `scripts/gate.mjs`, y cinco casos del
+         self-test (gate caché): ignorado no recorre ni vuelve relevante en `changed`, una entrada
+         real sí, una clave de datos no y cualquier otra clave sí.
+
+### GOTCHA: otra sesión en la misma raíz dejaba al hook Stop frenando para siempre
+
+Síntoma: con dos sesiones de agente trabajando en el mismo árbol, una tenía el gate verde y
+         `gate-stop` le seguía diciendo «GATE PENDIENTE» en cada cierre.
+Causa:   `.git/gate-dirty` era un timestamp sin dueño, compartido por todas las sesiones de la
+         raíz: cada edición de la otra sesión lo volvía a poner. Y el gate verde borraba la marca
+         entera al terminar, aunque alguien hubiera editado mientras corría, que no se había medido.
+Regla:   la marca dice qué archivo editó qué sesión y con qué contenido. `gate-stop` frena sólo por
+         lo propio; el verde borra sólo lo que midió. Una marca sin dueño frena a todos, como antes.
+Mecanismo: `markGateDirty`/`leerMarcaGate` en `.claude/hooks/harness.mjs`, `MARCA_AL_INICIO` en
+         `scripts/gate.mjs`, y los casos «marca por sesión» (3e-ter-bis) y «el gate verde borra lo
+         que midió y deja marcado lo editado mientras corría» del self-test.

@@ -87,12 +87,16 @@ function re(pattern, flags = "") {
 function sourceFiles() {
   const skip = new Set([...(config.docs?.ignore ?? []), "node_modules", ".git"]);
   const out = [];
+  // Una carpeta con su propio `.git` (archivo en un worktree, carpeta en un clon) es OTRO checkout: no
+  // es fuente de este repo. Que git la ignore no la esconde de este barrido, que es por disco.
+  const esOtroCheckout = (dir) => fs.existsSync(path.join(dir, ".git"));
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (skip.has(entry.name)) continue;
       const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(abs);
-      else if (esFuente(entry.name)) out.push(rel(abs));
+      if (entry.isDirectory()) {
+        if (!esOtroCheckout(abs)) walk(abs);
+      } else if (esFuente(entry.name)) out.push(rel(abs));
     }
   };
   walk(REPO_ROOT);

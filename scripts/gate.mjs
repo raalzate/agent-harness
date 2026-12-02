@@ -73,9 +73,11 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { prepararLanzamiento, rutaDeEstado, isoLocal, DEFAULT_STATUS_JOURNAL } from "../.claude/hooks/harness.mjs";
+import { prepararLanzamiento, rutaDeEstado, isoLocal, DEFAULT_STATUS_JOURNAL, leerMarcaGate, escribirMarcaGate } from "../.claude/hooks/harness.mjs";
 
 const REPO_ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+/** Lo que el gate espera, tras cortar una señal colgada, a que sus pipes se cierren solos. */
+const GRACIA_TRAS_EL_CORTE_MS = 5000;
 const CONFIG_PATH = path.join(REPO_ROOT, ".claude", "harness.config.json");
 // El modo es el primer argumento que no es bandera: `npm run gate -- --no-cache` es el completo.
 const MODE = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "full";
@@ -98,6 +100,45 @@ try {
   );
   process.exit(1);
 }
+
+/**
+ * Archivos GENERADOS que no son entrada de ninguna señal (`gate.inputsIgnore`, prefijos relativos a la
+ * raíz): ni invalidan la caché ni vuelven relevante una señal en `changed`. Lo que los verifica es su
+ * propia señal sin `paths` (p. ej. «library index»), que corre siempre. En un repo portado, regenerar
+ * el índice de la biblioteca tras un cambio de documentación volvía a correr 11 min de self-tests que
+ * no lo leen, porque `.claude/` estaba entre sus entradas. Se define acá, antes de que `changed` elija.
+ */
+const IGNORADAS = (config.gate?.inputsIgnore ?? []).map((p) => String(p).replace(/\\/g, "/").replace(/^\.\//, ""));
+const ignorada = (f) => IGNORADAS.some((p) => (p.endsWith("/") ? f.startsWith(p) : f === p || f.startsWith(`${p}/`)));
+
+/**
+ * Lo mismo para CLAVES de datos de la propia config (`gate.inputsIgnoreKeys`, rutas con puntos): la
+ * config es entrada de casi todo, pero una lista de datos (excepciones conocidas, un inventario) no
+ * es una regla. Su huella es la de la config SIN esas claves; tocar solo esas no invalida nada.
+ */
+const CONFIG_REL = path.relative(REPO_ROOT, CONFIG_PATH).replace(/\\/g, "/");
+const CLAVES_IGNORADAS = (config.gate?.inputsIgnoreKeys ?? []).map(String);
+function configSinDatos(texto) {
+  try {
+    const c = JSON.parse(texto);
+    for (const clave of CLAVES_IGNORADAS) {
+      const partes = clave.split(".");
+      const padre = partes.slice(0, -1).reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), c);
+      if (padre && typeof padre === "object") delete padre[partes.at(-1)];
+    }
+    return createHash("sha1").update(JSON.stringify(c)).digest("hex").slice(0, 16);
+  } catch {
+    return null; // config ilegible: que cuente como cambio (correr de más, nunca de menos)
+  }
+}
+const configDeDisco = () => { try { return fs.readFileSync(CONFIG_PATH, "utf8"); } catch { return ""; } };
+
+/**
+ * La marca del gate como estaba al ARRANCAR. Al terminar en verde se borra solo lo que no cambió desde
+ * entonces: lo que alguien editó mientras el gate corría no se midió y queda marcado. Antes se borraba
+ * la marca entera al final, aunque otra sesión hubiera editado a mitad de la corrida.
+ */
+const MARCA_AL_INICIO = leerMarcaGate(config);
 
 const senales = config.gate?.signals ?? [];
 if (!senales.length) {
@@ -304,7 +345,13 @@ function seleccionarPorCambios() {
   // Lo que ya estaba sucio cuando corrió el gate completo, y sigue igual byte a byte, ya se midió:
   // sin las huellas, 28 archivos sin commitear de hace días volvían relevante casi todo el gate.
   const huellas = completa?.huellas ?? {};
-  const cambiados = candidatos && candidatos.filter((f) => huellas[f] === undefined || huellas[f] !== huellaDe(f));
+  let cambiados = candidatos && candidatos.filter((f) => huellas[f] === undefined || huellas[f] !== huellaDe(f));
+  // La config cuenta como cambiada solo si cambió algo FUERA de sus claves de datos ignoradas.
+  if (cambiados && CLAVES_IGNORADAS.length && cambiados.includes(CONFIG_REL) && base) {
+    const antes = spawnSync("git", ["show", `${base}:${CONFIG_REL}`], { cwd: REPO_ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    const igual = antes.status === 0 && configSinDatos(antes.stdout) !== null && configSinDatos(antes.stdout) === configSinDatos(configDeDisco());
+    if (igual) cambiados = cambiados.filter((f) => f !== CONFIG_REL);
+  }
   if (cambiados === null) {
     console.log(`GATE ROJO — no pude leer qué cambió (git no responde en la raíz): corré \`${config.gate?.command ?? "node scripts/gate.mjs"}\` completo.`);
     soltarCerrojo();
@@ -347,6 +394,7 @@ function alcanceDe(senal) {
 function esRelevante(senal, cambiados) {
   const alcance = alcanceDe(senal);
   if (!alcance) return true;
+  cambiados = cambiados.filter((f) => !ignorada(f));
   // Un árbol FUERA del repo (`../…`) no entra en el diff: la señal se considera relevante y la
   // caché por huella de entradas decide si de verdad hay que correrla.
   if (alcance.some((p) => p.startsWith("../"))) return true;
@@ -390,8 +438,9 @@ function firmaDeRuta(p, foto) {
     const r = spawnSync("git", [...SIN_COMILLAS, "ls-files", "-s", "--", limpio], { cwd: REPO_ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
     if (r.status !== 0) firma = null;
     else {
-      const blobs = new Map(r.stdout.split("\n").filter(Boolean).map((l) => { const [meta, ruta] = l.split("\t"); return [ruta, meta.split(" ")[1]]; }));
-      for (const [f, b] of Object.entries(foto.blobs ?? {})) if (f === limpio || f.startsWith(`${limpio}/`)) blobs.set(f, b);
+      const blobs = new Map(r.stdout.split("\n").filter(Boolean).map((l) => { const [meta, ruta] = l.split("\t"); return [ruta, meta.split(" ")[1]]; }).filter(([ruta]) => !ignorada(ruta)));
+      for (const [f, b] of Object.entries(foto.blobs ?? {})) if ((f === limpio || f.startsWith(`${limpio}/`)) && !ignorada(f)) blobs.set(f, b);
+      if (CLAVES_IGNORADAS.length && blobs.has(CONFIG_REL)) blobs.set(CONFIG_REL, `sin-datos:${configSinDatos(configDeDisco()) ?? "ilegible"}`);
       // …más el HEAD de cada repo anidado que viva ADENTRO de la ruta: la raíz no los versiona.
       const adentro = Object.entries(foto.clones).filter(([c]) => c.startsWith(`${limpio}/`)).sort().map(([c, h]) => `${c}@${h}`);
       firma = createHash("sha1").update([...[...blobs].sort(([a], [b]) => a.localeCompare(b)).map(([f, b]) => `${f} ${b}`), ...adentro].join("\n")).digest("hex").slice(0, 16);
@@ -736,7 +785,18 @@ if (reutilizadas.length) {
 const veredicto = corridas === 0 || fallidas.length || abortadas.length ? "rojo" : MODE === "full" ? "verde" : `${MODE}-verde`;
 if (veredicto === "verde") {
   const marcador = config.gate?.marker;
-  if (marcador) fs.rmSync(rutaDeEstado(marcador), { force: true });
+  const ahora = marcador ? leerMarcaGate(config) : null;
+  if (ahora?.vieja) {
+    // Una marca vieja (sin archivos) no dice qué se editó: como siempre, el verde la borra.
+    fs.rmSync(rutaDeEstado(marcador), { force: true });
+  } else if (ahora) {
+    // Queda lo que cambió desde que arrancó el gate (o que no existía entonces): eso no se midió.
+    const alInicio = MARCA_AL_INICIO && !MARCA_AL_INICIO.vieja ? MARCA_AL_INICIO.archivos : {};
+    const quedan = Object.fromEntries(
+      Object.entries(ahora.archivos).filter(([rel, e]) => !(rel === "(marca anterior sin dueño)" && MARCA_AL_INICIO?.vieja) && alInicio[rel]?.huella !== e?.huella),
+    );
+    escribirMarcaGate(config, quedan);
+  }
 }
 const agotadas = loop ? contarIntentos() : [];
 registrar(veredicto);
@@ -977,13 +1037,33 @@ function lanzar(cmd, args, extra, capturar, consolaPropia, limiteMs = 0) {
       ...(limiteMs > 0 && process.platform !== "win32" ? { detached: true } : {}),
     });
     let colgada = false;
-    const reloj = limiteMs > 0 ? setTimeout(() => { colgada = true; cortarArbol(hijo); }, limiteMs) : null;
-    const fin = (r) => {
-      if (reloj) clearTimeout(reloj);
-      resolve(colgada ? { ...r, colgada: limiteMs } : r);
-    };
+    let resuelta = false;
+    let gracia = null;
     let cola = "";
     let salida = "";
+    const fin = (r) => {
+      if (resuelta) return;
+      resuelta = true;
+      if (reloj) clearTimeout(reloj);
+      if (gracia) clearTimeout(gracia);
+      resolve(colgada ? { ...r, colgada: limiteMs } : r);
+    };
+    // Cortado el árbol, `close` llega cuando TODOS los que tienen el pipe lo sueltan. Un huérfano
+    // (su padre murió antes del corte) queda fuera del árbol y lo retiene: el 2026-11-24 el gate
+    // esperó así 25 min. Pasada la gracia se suelta nuestro extremo del pipe y la señal queda
+    // COLGADA igual.
+    const reloj =
+      limiteMs > 0
+        ? setTimeout(() => {
+            colgada = true;
+            cortarArbol(hijo);
+            gracia = setTimeout(() => {
+              hijo.stdout?.destroy();
+              hijo.stderr?.destroy();
+              fin({ status: null, signal: "SIGKILL", ...(conPipe ? { cola } : {}), ...(capturar ? { salida } : {}) });
+            }, GRACIA_TRAS_EL_CORTE_MS);
+          }, limiteMs)
+        : null;
     const max = 64 * 1024; // la cola alcanza para la huella; el resto ya se imprimió
     const maxSalida = 8 * 1024 * 1024; // con carriles, la salida entera espera a que la señal termine
     const tee = (destino) => (trozo) => {
