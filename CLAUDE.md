@@ -48,7 +48,8 @@ scripts/library.mjs           la biblioteca: docs indexados por tipo y por base 
 scripts/harness-init.mjs      instalador en otro repo (dry-run por defecto, con perfil de stack)
 scripts/hooks-timing.mjs      el costo del arnés: latencia de cada hook contra su presupuesto
 scripts/deploy.mjs            el único camino de despliegue: dry-run, precondiciones, registro
-scripts/panel/                el panel: salud del arnés + memoria + esta máquina (lo regenera el gate)
+scripts/increment.mjs         el incremento en el código por días y horas (el caché de la pestaña del panel)
+scripts/panel/                el panel: salud del arnés + memoria + esta máquina + incremento (lo regenera el gate)
 plantillas/perfiles/          8 perfiles de stack: hechos del lenguaje, nunca reglas
 plantillas/ examples/ docs/   lo que se copia y lo que se lee
 ```
@@ -103,6 +104,7 @@ señal `library index (docs)` del gate lo exige. Guía: `docs/biblioteca.md`.
 ```bash
 npm run gate           # EL entregable: self-test · link-check · lint · artefactos · banco
 npm run gate:changed   # mientras arreglás: sólo las señales que tocan lo cambiado (NO entregable)
+npm run gate:changed -- --plan  # antes de correr: qué señales tocan lo cambiado (no corre nada)
 npm run gate:retry     # sólo las rojas de la última corrida (NO entregable)
 npm run selftest       # ¿los frenos muerden?
 npm run lint           # ¿el repo pasa con las reglas activas?
@@ -115,6 +117,7 @@ npm run status:check   # ¿la bitácora de STATUS.md y los gotchas están sanos?
 npm run drift          # ¿algo se degradó sin que nadie lo tocara? (lo corre drift.yml, semanal)
 npm run panel          # la salud del arnés en una página (el gate ya lo regenera en cada corrida)
 npm run panel:serve    # el panel en vivo, en 127.0.0.1: se regenera solo cuando algo cambia
+npm run increment      # ¿cuánto avanzó el código y cuándo? el caché de la pestaña «Incremento»
 npm run eval           # ¿los frenos aguantan un rodeo y dejan pasar lo inocente? (determinista: en el gate)
 npm run eval:reviewer  # ¿el reviewer encuentra lo que dice encontrar? (caro: fuera del gate)
 npm run eval:ai        # ¿los subagentes aciertan siempre, o a veces? promptfoo, k/n por caso (a mano, al tocar un agente)
@@ -124,6 +127,12 @@ npm run ci:investigate # ¿por qué falló CI? corrida, job, línea, y si el gat
 - Lo que no va en el gate porque es caro o depende del reloj vive en un pipeline declarado
   (`runner` en su clave), y el self-test verifica que ese pipeline lo invoque: encendido y sin
   nadie que lo corra es "instalado y muerto" (`docs/guias-y-sensores.md`).
+
+- El gate completo es el entregable, pero **no vuelve a medir lo que el cambio no toca**: cada señal
+  con `paths` se cachea por la huella de sus entradas, y lo generado (`gate.inputsIgnore`) no cuenta
+  como entrada. Así que no se regenera lo que no se tocó: un generador se corre cuando su chequeo
+  dice que quedó viejo por un cambio propio. `gate-stop` frena sólo por el código que editó TU
+  sesión (la marca es por sesión, `docs/gotchas.md`).
 
 - CI (`.github/workflows/ci.yml`) corre **el mismo** `npm run gate`. No mergear en rojo.
 - Pre-commit real: `npm run hooks:install` (`core.hooksPath=.githooks`). Saltarse la verificación

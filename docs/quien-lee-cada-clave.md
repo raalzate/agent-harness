@@ -7,7 +7,7 @@
 | `gate` (`command`, `marker`, `signals`) | `scripts/gate.mjs`, `gate-stop.mjs`, `session-start.mjs`, self-test |
 | `gate.codeGlobs`, `gate.codeExtensions` | `post-edit-check.mjs` (¿ensucia el gate y se lintea?), self-test |
 | `gate.retryCommand`, `gate.changedCommand` | `scripts/gate.mjs` (los sugiere al salir rojo), `gate-stop.mjs` (nombra `changedCommand`), `gate-runner` y `/gate`, self-test |
-| `gate.lanes`, `gate.lock`, `gate.signalTimeoutMinutes`, `gate.nestedRepos`, `gate.signals[].lane` · `exclusive` · `paths` · `cache` · `timeoutMinutes` · `skipExitCode` | `scripts/gate.mjs` (carriles, cerrojo, corte de colgadas, modo `changed` y caché), self-test (6-bis en adelante) |
+| `gate.lanes`, `gate.lock`, `gate.signalTimeoutMinutes`, `gate.nestedRepos`, `gate.inputsIgnore`, `gate.inputsIgnoreKeys`, `gate.signals[].lane` · `exclusive` · `paths` · `cache` · `timeoutMinutes` · `skipExitCode` | `scripts/gate.mjs` (carriles, cerrojo, corte de colgadas, modo `changed` y caché), self-test (6-bis en adelante) |
 | `gate.installHooksCommand` | `session-start.mjs` (el aviso de pre-commit sin instalar), self-test |
 | `protectedPaths` (`ask` y `agentOnly` incluidos) | `protected-paths.mjs`, `.githooks/pre-commit`, `session-start.mjs` (avisa de una ruta protegida con cambios sin commitear), self-test |
 | `writeTools` | `harness.mjs` (`escribe`, `targetPath`, `proposedContent`) → `protected-paths.mjs`, `action-guard.mjs`, `reuse-guard.mjs`, `post-edit-check.mjs`; self-test (3b-bis) |
@@ -54,6 +54,7 @@
 | `taxonomy` (y `taxonomy.graphFile`, que escribe `harness-map.mjs --graph`) | `scripts/harness-map.mjs`, el panel (pestaña Salud, misma función `construirMapa`), self-test (10c) |
 | `panel` (y `status`, `incidents`, `tracker`, `tests`, `docs.proseRoots`, `install.activators`, toda clave con `runner`; `panel.memory.promptSources` apunta a otras, como `sdd.routes`) | `scripts/panel/` (lo invoca `scripts/gate.mjs` al final de cada corrida), self-test (11) |
 | `panel.owner`, `panel.doctor`, `panel.focus`, `panel.inbox`, `panel.triage`, `panel.pipeline` | `scripts/panel/leer-fuentes.mjs` (los resuelve), `leer-en-vivo.mjs` y `leer-resumen.mjs` (el Resumen, «Qué hacer», el pipeline), `plantilla.mjs` |
+| `panel.increment` (`file`, `command`, `maxAgeMinutes`, `repos`, `authors`, `exclude`, `skipSubjects`, `days`) | `scripts/increment.mjs` (lee la historia y deja el caché), `scripts/panel/leer-fuentes.mjs` (lo resuelve), `leer-incremento.mjs` (lee el caché y lo relanza), `vista-incremento.mjs` (la pestaña), self-test (11m) |
 | `panel.triage` (`humanPattern`, `decisionPattern`, `containerPattern`, `closurePattern`, `external`, `commands`, `remote`) | `scripts/panel/leer-resumen.mjs` (de quién es cada cosa y con qué comando), `plantilla.mjs` (los prompts), self-test (11l) |
 | `panel.serve` | `scripts/panel/servir.mjs` (el modo en vivo) |
 | `drift.out`, `drift.everyMinutes` | `scripts/panel/servir.mjs` (sólo si `drift.runner` lo nombra a él: corre el barrido y escribe el resultado), `scripts/panel/leer-en-vivo.mjs` (lo muestra en Salud) |

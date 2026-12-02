@@ -20,6 +20,7 @@ const lanzarSync = (argv, opciones) => spawnSync(...prepararLanzamiento(argv, op
 import { leerPlanDelGestor } from "./leer-plan.mjs";
 import { historialConRegistro, leerBandeja, leerDoctor, leerFoco, leerResponsable } from "./leer-resumen.mjs";
 import { construirMemoriaEnVivo, dirDeClaude, specDeMemoria } from "./leer-memoria.mjs";
+import { leerIncremento } from "./leer-incremento.mjs";
 
 const LINEAS_DE_DIFF = 400;
 const DIAS_DE_TOKENS = 14;
@@ -231,7 +232,21 @@ export function leerGestor(raiz, spec, ids, ejecutar = comandoPorDefecto) {
     }));
     const s = datos.summary;
     const resumen = s && Number.isFinite(s.total) && Number.isFinite(s.closed) ? { total: s.total, cerrados: s.closed, pct: s.total ? Math.round((s.closed / s.total) * 100) : 0 } : null;
-    return { ok: true, comando, items, resumen };
+    // `fronts` es opcional: el avance de cada frente (una épica, un hito, un proyecto), además del
+    // plan. El porcentaje se calcula acá; uno que no cuadra (cerrados > total, negativos) se descarta
+    // entero: un frente al 140 % es un adaptador roto, y pintarlo sería creerle.
+    const frentes = (Array.isArray(datos.fronts) ? datos.fronts : [])
+      .filter((f) => f && typeof f === "object" && Number.isInteger(f.total) && Number.isInteger(f.closed) && f.total >= 0 && f.closed >= 0 && f.closed <= f.total)
+      .map((f) => ({
+        id: String(f.id),
+        titulo: String(f.title ?? f.id),
+        url: f.url ?? null,
+        total: f.total,
+        cerrados: f.closed,
+        enCurso: Number.isInteger(f.inProgress) ? f.inProgress : 0,
+        pct: f.total ? Math.round((f.closed / f.total) * 100) : 0,
+      }));
+    return { ok: true, comando, items, resumen, frentes };
   } catch (e) {
     return falla(`salida ilegible: ${e.message}`);
   }
@@ -324,6 +339,7 @@ export async function construirEnVivo(raiz, memoria, spec, opciones = {}) {
     doctor: spec.doctor ? intentar(() => leerDoctor(raiz, spec.doctor, ejecutarComando)) : null,
     foco: spec.focus ? intentar(() => leerFoco(raiz, spec.focus)) : null,
     bandeja: spec.inbox ? intentar(() => leerBandeja(raiz, spec.inbox, ahora)) : null,
+    incremento: spec.increment ? intentar(() => leerIncremento(raiz, spec.increment, ahora)) : null,
     // El último barrido de deriva que dejó el panel en vivo (`drift.out`); sin barrido, `null`.
     deriva: opciones.config?.drift?.out ? leerJson(path.join(raiz, opciones.config.drift.out)) : null,
     historial: historialConRegistro(opciones.historialPrevio ?? [], gate.registro),

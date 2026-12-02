@@ -19,7 +19,7 @@ if (!escribe(input, config)) allow();
 // Una escritura MCP sin archivo (todo el proyecto, un directorio) no se puede lintear por
 // archivo, pero pudo tocar código: el gate queda pendiente y lo decide el barrido completo.
 if (escrituraAmplia(input, config)) {
-  markGateDirty(config);
+  markGateDirty(config, null, input?.session_id ?? null);
   allow();
 }
 
@@ -31,7 +31,7 @@ if (!rel || rel.startsWith("..")) allow();
 const codeExt = codeExtensions(config.gate?.codeExtensions);
 const isCode = codeExt.some((ext) => rel.toLowerCase().endsWith(ext.toLowerCase())) &&
   underAny(rel, config.gate?.codeGlobs ?? []);
-if (isCode) markGateDirty(config);
+if (isCode) markGateDirty(config, rel, input?.session_id ?? null);
 
 if (!isCode) allow();
 

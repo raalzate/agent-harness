@@ -28,6 +28,7 @@
     "eval:ai": "node scripts/ai-eval.mjs",
     "map": "node scripts/harness-map.mjs",
     "panel": "node scripts/panel/generar.mjs",
+    "increment": "node scripts/increment.mjs",
     "panel:sync": "node scripts/panel/sincronizar.mjs",
     "panel:serve": "node scripts/panel/servir.mjs",
     "status": "node scripts/status.mjs",

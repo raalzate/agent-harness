@@ -29,8 +29,8 @@ verifica que el panel genere es el self-test (sección 11).
 
 ## Qué muestra
 
-Cinco pestañas; cada una junta las secciones que contestan lo mismo (diez eran demasiadas para
-encontrar algo):
+Cinco pestañas —seis si el repo declara `panel.increment`—; cada una junta las secciones que
+contestan lo mismo (diez eran demasiadas para encontrar algo):
 
 | Pestaña | Secciones (en orden) |
 |---|---|
@@ -39,6 +39,7 @@ encontrar algo):
 | **Salud** | la salud del arnés · Estado · Gotchas |
 | **Memoria** | la memoria · Fuentes |
 | **Reglas** | las reglas |
+| **Incremento** | cómo avanzó el código, por días y por horas (sólo con `panel.increment`) |
 
 Cada sección conserva su `id`, así que `#ahora`, `#estado`, `#gotchas`, `#plan` o `#fuentes`
 siguen abriendo donde están. Cada pestaña abre con **un** bloque «Qué hacer»: lo accionable de
@@ -196,6 +197,44 @@ y uno inalcanzable no se pueden ver igual.
 El adaptador es del repo y no del arnés, porque ningún script del arnés conoce una forja. Con
 GitHub, por ejemplo, alcanza con un script de diez líneas sobre `gh issue view <n> --json
 number,title,state,url` que arme esa forma.
+
+Con `fronts` el adaptador agrega el **avance por frente** (una épica, un hito, un proyecto), que se
+dibuja debajo del total con una fila al pie:
+
+```json
+"fronts": [{ "id": "E-1", "title": "Pagos", "url": "https://…", "total": 12, "closed": 7, "inProgress": 3 }]
+```
+
+El porcentaje lo calcula el panel. Un frente que no cuadra (cerrados > total, negativos, no enteros)
+se descarta entero: un frente al 140 % es un adaptador roto, y pintarlo sería creerle.
+
+## El incremento: cómo avanzó el código, por días y por horas
+
+El gate dice si el repo está sano y el gestor si un ítem se cerró; ninguno de los dos muestra
+**cuánto** avanzó el código, ni **cuándo** se trabajó. La pestaña «Incremento» lo contesta desde
+la historia de git, con filtros en la página (ventana de 7, 14, 30 o 90 días · el equipo o todos ·
+un repo):
+
+- indicadores con su delta contra la ventana anterior del mismo largo: commits, incremento neto en
+  líneas, líneas agregadas y quitadas, ítems de trabajo citados, días y horas con commits;
+- el neto acumulado, las líneas por día, los commits por día y repo, y la grilla **día × hora**;
+- las tablas por repo, por ítem de trabajo y por día.
+
+`node scripts/increment.mjs` (`npm run increment`) lee `git log` de los repos de
+`panel.increment.repos` y deja un caché en `panel.increment.file` (default del ejemplo:
+`.git/harness-increment.json`, fuera del árbol de fuentes). Leer la historia de varios repos tarda,
+así que el panel muestra el caché que hay con su hora y, si tiene más de `maxAgeMinutes`, relanza
+el comando **desprendido**: nunca espera.
+
+Qué no cuenta como incremento: los merges, los commits raíz (una importación), los gemelos que deja
+un rebase o un cherry-pick con `--all`, los asuntos de `skipSubjects` (el squash con que la forja
+completa un PR repitiendo la rama) y los archivos de `exclude` (lockfiles, compilado y terceros por
+defecto). «Del equipo» se decide por autor (`authors`, la identidad git de cada repo en esa
+máquina y `HARNESS_INCREMENT_AUTHORS`) sin versionar correos de nadie; el caché tampoco los guarda:
+por commit sólo quedan repo, instante, si es del equipo, líneas, archivos y referencias.
+
+Son líneas y commits, no valor: un día de +3 000 puede ser un generador, y uno de −400 una buena
+limpieza. Sirve para ver el ritmo y los huecos, no para comparar personas.
 
 ## Lo que NO hace
 

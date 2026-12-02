@@ -248,6 +248,11 @@ const COPIAR = [
   "scripts/panel/leer-memoria.mjs",
   "scripts/panel/leer-resumen.mjs",
   "scripts/panel/plantilla.mjs",
+  // La pestaña «Incremento»: sólo aparece si el repo declara `panel.increment`, pero la plantilla
+  // la importa siempre, y `docs/panel.md` cita el comando que deja su caché.
+  "scripts/panel/leer-incremento.mjs",
+  "scripts/panel/vista-incremento.mjs",
+  "scripts/increment.mjs",
   // El modo en vivo (`node scripts/panel/servir.mjs`): opcional, pero sin el archivo el comando
   // que cita `docs/panel.md` no existe en el repo destino.
   "scripts/panel/servir.mjs",

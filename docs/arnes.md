@@ -75,6 +75,12 @@ cachea una señal sin `paths`, una con `cache: false`, ni nada con `npm run gate
 **Declarar bien `paths` es una obligación:** una ruta que falta deja cacheada una señal que debió
 correr. Y la firma sólo ve lo que git ve: un archivo **ignorado** por `.gitignore` bajo `paths` no
 entra, así que una señal que depende de un derivado (un build, un `.env`) declara `cache: false`.
+Al revés, lo **generado y versionado** no puede contar como entrada: `gate.inputsIgnore` lista lo
+que sólo reescribe un generador (acá, el índice de la biblioteca) y `gate.inputsIgnoreKeys` las
+claves de datos de la propia config. Sin eso, un cambio de documentación regenera el índice y
+vuelve a correr el banco y la evaluación (en un repo portado, un cambio sólo de documentación
+costaba unos 14 min y con esto unos 2,5). Lo
+generado lo sigue verificando su propia señal sin `paths`.
 Por qué se aceptó ese riesgo: [ADR 0019](decisions/0019-gate-incremental.md). En este repo sólo lo declaran el banco, la evaluación y la latencia; el self-test corre
 siempre.
 
