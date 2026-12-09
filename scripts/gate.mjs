@@ -47,6 +47,12 @@
  *   timeoutMinutes cuánto puede tardar antes de darla por COLGADA (roja, cortada con su árbol);
  *                  sin él rige `gate.signalTimeoutMinutes`; 0 = sin límite.
  *
+ * Cierre (`gate.finally`, argv): un comando que corre UNA vez al terminar las señales, con
+ * cualquier veredicto, y que no lo cambia. Cada señal hereda `HARNESS_GATE_ID` (la identidad de
+ * esta corrida): una señal que arma algo caro y compartido (un sandbox, un contenedor) puede
+ * dejarlo armado para las siguientes de la misma corrida y que el cierre lo desarme, en lugar de
+ * que cada una lo levante y lo baje.
+ *
  * Paralelismo (`gate.lanes.max`, default 1 = todo en serie, como siempre): el gate medía 15
  * minutos porque 27 señales corrían una detrás de otra sin compartir nada. Con carriles, la
  * salida de cada señal se captura y se imprime entera cuando termina, para que dos señales a
@@ -78,6 +84,14 @@ import { prepararLanzamiento, rutaDeEstado, isoLocal, DEFAULT_STATUS_JOURNAL, le
 const REPO_ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 /** Lo que el gate espera, tras cortar una señal colgada, a que sus pipes se cierren solos. */
 const GRACIA_TRAS_EL_CORTE_MS = 5000;
+/**
+ * Lo que el gate espera, tras SALIR la señal, a que sus pipes se cierren. Si un proceso que lanzó
+ * (un servidor `detached` que la señal deja vivo a propósito) heredó su salida, el pipe no se
+ * cierra mientras viva, y esperar el `close` dejaba al gate parado hasta el límite de la señal:
+ * en un repo portado, las pruebas terminaron en 10 min y el gate esperó otros 20 para darla por
+ * COLGADA. El código de salida es el veredicto; lo retenido es un aviso.
+ */
+const GRACIA_TRAS_LA_SALIDA_MS = 10000;
 const CONFIG_PATH = path.join(REPO_ROOT, ".claude", "harness.config.json");
 // El modo es el primer argumento que no es bandera: `npm run gate -- --no-cache` es el completo.
 const MODE = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "full";
@@ -275,6 +289,8 @@ let corridas = 0;
 // el panel sólo podía repetir lo que dice STATUS.md, que es prosa con fecha.
 const resultados = {};
 const inicio = new Date();
+// La identidad de ESTA corrida, heredada por cada señal y por `gate.finally` (ver el encabezado).
+process.env.HARNESS_GATE_ID = `${process.pid}-${inicio.getTime()}`;
 /** El árbol sobre el que se va a medir, visto ANTES de la primera señal (lo usa `registrar`). */
 const arranque = (() => {
   const git = (...args) => {
@@ -724,6 +740,11 @@ async function ejecutar(senal) {
     resultados[nombre].aviso = r.relanzada;
     linea += `\n    ! ${r.relanzada}`;
   }
+  if (r.retenida) {
+    const aviso = `salió, pero algo que lanzó siguió con su salida abierta ${GRACIA_TRAS_LA_SALIDA_MS / 1000} s más: el gate no lo esperó (si lo deja vivo a propósito, que no herede la salida de la señal)`;
+    resultados[nombre].aviso = [resultados[nombre].aviso, aviso].filter(Boolean).join(" · ");
+    linea += `\n    ! ${aviso}`;
+  }
   if (r.cola !== undefined) resultados[nombre].cola = r.cola;
   if (PARALELO) process.stdout.write(`\n──▶ ${nombre}\n${r.salida ?? ""}${r.salida && !r.salida.endsWith("\n") ? "\n" : ""}${linea}\n`);
   else console.log(linea);
@@ -759,6 +780,13 @@ if (!PARALELO) {
   };
   await Promise.all(Array.from({ length: Math.min(CARRILES, colas.length) }, obrero));
   for (const s of exclusivas) await ejecutar(s);
+}
+
+// `gate.finally`: corre UNA vez al terminar las señales, con cualquier veredicto, y no lo cambia.
+if (Array.isArray(config.gate?.finally) && config.gate.finally.length) {
+  console.log(`\n──▶ cierre del gate (\`gate.finally\`)`);
+  const cierre = spawnSync(...prepararLanzamiento(config.gate.finally, { stdio: "inherit" }));
+  console.log(cierre.status === 0 ? "    ✓ cierre hecho" : `    ! el cierre salió con ${cierre.status ?? cierre.error?.code ?? "?"}: el veredicto no cambia, pero revisá lo que dejó armado`);
 }
 
 console.log("");
@@ -1039,6 +1067,7 @@ function lanzar(cmd, args, extra, capturar, consolaPropia, limiteMs = 0) {
     let colgada = false;
     let resuelta = false;
     let gracia = null;
+    let retenida = null;
     let cola = "";
     let salida = "";
     const fin = (r) => {
@@ -1046,6 +1075,7 @@ function lanzar(cmd, args, extra, capturar, consolaPropia, limiteMs = 0) {
       resuelta = true;
       if (reloj) clearTimeout(reloj);
       if (gracia) clearTimeout(gracia);
+      if (retenida) clearTimeout(retenida);
       resolve(colgada ? { ...r, colgada: limiteMs } : r);
     };
     // Cortado el árbol, `close` llega cuando TODOS los que tienen el pipe lo sueltan. Un huérfano
@@ -1076,6 +1106,16 @@ function lanzar(cmd, args, extra, capturar, consolaPropia, limiteMs = 0) {
     hijo.on("error", (error) => fin({ status: null, error, ...(capturar ? { salida } : {}) }));
     // La cola se guarda siempre que hubo pipe: es la evidencia del registro, con o sin `loop`.
     hijo.on("close", (status, signal) => fin({ status, signal, ...(conPipe ? { cola } : {}), ...(capturar ? { salida } : {}) }));
+    // Salió la señal: lo que llegue al pipe llega en la gracia. Pasada, el pipe lo retiene alguien
+    // que ella lanzó y sigue vivo; se suelta nuestro extremo y vale su código de salida.
+    hijo.on("exit", (status, signal) => {
+      if (resuelta || colgada || !conPipe) return;
+      retenida = setTimeout(() => {
+        hijo.stdout?.destroy();
+        hijo.stderr?.destroy();
+        fin({ status, signal, retenida: true, cola, ...(capturar ? { salida } : {}) });
+      }, GRACIA_TRAS_LA_SALIDA_MS);
+    });
   });
 }
 
