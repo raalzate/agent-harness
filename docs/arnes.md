@@ -88,6 +88,12 @@ siempre.
 carriles a la vez, el más largo primero. `exclusive` corre sola al final: la medición de latencia
 con la máquina ocupada mide la máquina.
 
+**Lo caro se arma una vez.** Una señal que levanta algo caro y compartido (un sandbox de varios
+servicios) lo deja para las siguientes de la misma corrida —la reconoce por `HARNESS_GATE_ID`— y
+`gate.finally` lo baja al terminar, con cualquier veredicto. Lo que deja vivo no hereda la salida
+de la señal: si la hereda, el gate no la espera (vale su código de salida, con aviso), pero el log
+se llena de lo que imprimen esos procesos.
+
 **Cerrojo.** Dos gates a la vez sobre el mismo árbol (dos sesiones, o el agente y vos) se pisan los
 marcadores de sesión. El segundo espera y, si el primero corrió completo sobre el mismo HEAD con
 el árbol limpio, adopta su veredicto.

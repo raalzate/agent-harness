@@ -7,7 +7,7 @@
 | `gate` (`command`, `marker`, `signals`) | `scripts/gate.mjs`, `gate-stop.mjs`, `session-start.mjs`, self-test |
 | `gate.codeGlobs`, `gate.codeExtensions` | `post-edit-check.mjs` (¿ensucia el gate y se lintea?), self-test |
 | `gate.retryCommand`, `gate.changedCommand` | `scripts/gate.mjs` (los sugiere al salir rojo), `gate-stop.mjs` (nombra `changedCommand`), `gate-runner` y `/gate`, self-test |
-| `gate.lanes`, `gate.lock`, `gate.signalTimeoutMinutes`, `gate.nestedRepos`, `gate.inputsIgnore`, `gate.inputsIgnoreKeys`, `gate.signals[].lane` · `exclusive` · `paths` · `cache` · `timeoutMinutes` · `skipExitCode` | `scripts/gate.mjs` (carriles, cerrojo, corte de colgadas, modo `changed` y caché), self-test (6-bis en adelante) |
+| `gate.lanes`, `gate.lock`, `gate.signalTimeoutMinutes`, `gate.finally`, `gate.nestedRepos`, `gate.inputsIgnore`, `gate.inputsIgnoreKeys`, `gate.signals[].lane` · `exclusive` · `paths` · `cache` · `timeoutMinutes` · `skipExitCode` | `scripts/gate.mjs` (carriles, cerrojo, corte de colgadas, modo `changed` y caché), self-test (6-bis en adelante) |
 | `gate.installHooksCommand` | `session-start.mjs` (el aviso de pre-commit sin instalar), self-test |
 | `protectedPaths` (`ask` y `agentOnly` incluidos) | `protected-paths.mjs`, `.githooks/pre-commit`, `session-start.mjs` (avisa de una ruta protegida con cambios sin commitear), self-test |
 | `writeTools` | `harness.mjs` (`escribe`, `targetPath`, `proposedContent`) → `protected-paths.mjs`, `action-guard.mjs`, `reuse-guard.mjs`, `post-edit-check.mjs`; self-test (3b-bis) |

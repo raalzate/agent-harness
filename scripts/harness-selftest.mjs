@@ -4003,6 +4003,25 @@ if (enParte("reglas") && fs.existsSync(abs("scripts/gate.mjs")) && fs.existsSync
       `exit ${serie.status} · A termina ${leer("A.fin")}, B empieza ${leer("B.ini")} · ${texto.split("\n").filter((l) => /Carriles|──▶/.test(l)).join(" · ")}`,
     );
 
+    // `gate.finally`: corre una vez, después de la última señal (exclusivas incluidas), con la misma
+    // `HARNESS_GATE_ID` que vieron las señales; con una señal roja también corre, y su propio fallo no
+    // cambia el veredicto.
+    limpiar();
+    const anotaId = (nombre) => ["node", "-e", `require('fs').writeFileSync('.git/${nombre}.ini',Date.now()+' '+process.env.HARNESS_GATE_ID)`];
+    const leerId = (nombre) => fs.readFileSync(path.join(tmp, ".git", `${nombre}.ini`), "utf8").split(" ");
+    const roja = { name: "roja", lane: "b", command: ["node", "-e", "process.exit(3)"], why: "cebo" };
+    const cierreQueFalla = ["node", "-e", "require('fs').writeFileSync('.git/F.ini',Date.now()+' '+process.env.HARNESS_GATE_ID);process.exit(5)"];
+    cfg({ signals: [{ name: "A", lane: "a", command: anotaId("A"), why: "cebo" }, roja, { name: "C", exclusive: true, command: anotaId("C"), why: "cebo" }], lanes: { max: 2 }, lock: false, finally: cierreQueFalla });
+    const conCierre = gate();
+    const [aCuando, aId] = leerId("A");
+    const [cCuando] = leerId("C");
+    const [fCuando, fId] = fs.existsSync(path.join(tmp, ".git", "F.ini")) ? leerId("F") : ["0", ""];
+    caso(
+      conCierre.status === 1 && Number(fCuando) >= Number(cCuando) && Number(cCuando) >= Number(aCuando) && aId && fId === aId && /GATE ROJO/.test(conCierre.stdout),
+      "`gate.finally` corre al final aun con el gate rojo, ve la HARNESS_GATE_ID de las señales y su fallo no cambia el veredicto",
+      `exit ${conCierre.status} · A ${aCuando}/${aId} · C ${cCuando} · cierre ${fCuando}/${fId}`,
+    );
+
     // Cerrojo. Un `node` que ya terminó presta un PID muerto; uno que duerme, un PID vivo.
     //
     // El «otro gate» tiene que ser un proceso AJENO, no un hijo de este self-test: mientras
@@ -4603,6 +4622,33 @@ if (enParte("reglas") && fs.existsSync(abs("scripts/gate.mjs")) && fs.existsSync
       conPipe.status === 1 && tardoHuerfano < 25000 && /COLGADA/.test(registroHuerfano.senales.huerfana?.motivo ?? ""),
       "cortada la señal, un huérfano que heredó su pipe no deja al gate esperando: sale ROJO con «COLGADA»",
       `exit ${conPipe.status} · ${tardoHuerfano} ms · motivo ${registroHuerfano.senales.huerfana?.motivo}`,
+    );
+
+    // Una señal que SALE bien y deja vivo, a propósito, un proceso que heredó su salida (un servidor
+    // para las señales siguientes). Sin límite de tiempo: el gate no puede esperar el `close` de ese
+    // pipe. El retenedor vive 40 s; el gate tiene que salir verde, mucho antes, y avisarlo.
+    const retenedor = `require('child_process').spawn(process.execPath,['-e',${JSON.stringify(huerfano)}],{stdio:['ignore','inherit','inherit'],detached:true,cwd:require('os').homedir()}).unref();console.log('listo');process.exit(0)`;
+    fs.writeFileSync(
+      path.join(tmp, ".claude", "harness.config.json"),
+      JSON.stringify({
+        gate: {
+          command: "npm run gate",
+          marker: ".git/gate-dirty",
+          lock: false,
+          signals: [{ name: "deja-vivo", lane: "uno", timeoutMinutes: 0, command: ["node", "-e", retenedor], why: "cebo" }],
+        },
+        panel: { enabled: false },
+        status: { file: "STATUS.md", events: { journal: ".git/journal.jsonl" } },
+      }),
+    );
+    const t2 = Date.now();
+    const conRetenida = gate();
+    const tardoRetenida = Date.now() - t2;
+    const registroRetenida = JSON.parse(fs.readFileSync(path.join(tmp, ".git", "harness-gate.json"), "utf8"));
+    caso(
+      conRetenida.status === 0 && tardoRetenida < 30000 && registroRetenida.senales["deja-vivo"]?.estado === "verde" && /salida abierta/.test(registroRetenida.senales["deja-vivo"]?.aviso ?? ""),
+      "una señal que sale bien y deja vivo algo con su salida no deja al gate esperando: vale su código de salida, con aviso",
+      `exit ${conRetenida.status} · ${tardoRetenida} ms · estado ${registroRetenida.senales["deja-vivo"]?.estado} · aviso ${registroRetenida.senales["deja-vivo"]?.aviso}`,
     );
 
     configurar("diez");
