@@ -77,25 +77,28 @@ plantillas/ examples/ docs/   lo que se copia y lo que se lee
 
 ## Leer el repo: el índice primero
 
-El índice del código **no es opcional** (`docs/codegraph.md`). Antes de abrir archivos:
+Para encontrar código, el índice (`docs/codegraph.md`) contesta en una llamada lo que el árbol
+contesta en diez lecturas:
 
 ```bash
 codegraph status                     # ¿hay índice y está sincronizado?
 codegraph explore "<pregunta>"       # símbolos + rutas de llamada + radio de impacto
 ```
 
-Abrir archivos es el último recurso, y sólo el fragmento que el índice señaló. Un cambio de
-diseño decidido sin medir el radio de impacto es una estimación de memoria, y así se rompe
-lo lejano. La señal del gate sale **OMITIDA** hasta que alguien corra `codegraph init` — omitido
+Si ya sabés qué archivo y qué fragmento necesitás, leelo directo. Donde el índice no es opcional
+es en un cambio de diseño: decidido sin medir el radio de impacto es una estimación de memoria, y
+así se rompe lo lejano. La señal del gate sale **OMITIDA** hasta que alguien corra `codegraph init` — omitido
 no es verde.
 
 ## Leer la documentación: el bibliotecario
 
 Una pregunta sobre lo que **dice** la documentación («qué dice la doc sobre X», «qué se decidió
-sobre Y») se delega al subagente `librarian`: consulta el índice de la biblioteca (`library`)
-por tipo, lee sólo lo señalado y cita `ruta:línea`. **La frontera con el `explorer` es la
-fuente:** el código es del `explorer` (codegraph), `library.root` del `librarian`; una pregunta
-mixta lanza a los dos en paralelo, en el mismo mensaje. Un doc nuevo, movido o retitulado bajo `docs/`
+sobre Y») se contesta con el índice de la biblioteca (`node scripts/library.mjs query`), leyendo
+sólo lo señalado y citando `ruta:línea`. Si la búsqueda es amplia y sólo querés la conclusión,
+delegala al subagente `librarian`. **La frontera con el `explorer` es la fuente:** el código es
+del `explorer` (codegraph), `library.root` del `librarian`; una pregunta mixta con las dos
+búsquedas amplias va a los dos en paralelo. Delegar lo puntual cuesta más: el subagente busca y
+vos volvés a buscar. Un doc nuevo, movido o retitulado bajo `docs/`
 se re-indexa (skill `library-index`) y va en **una** base de conocimiento (`library-migrate`): la
 señal `library index (docs)` del gate lo exige. Guía: `docs/biblioteca.md`.
 

@@ -18,7 +18,8 @@ tabla de qué gate corre cuándo está en `docs/arnes.md` § «Qué gate corre c
    - arreglá **la causa**, jamás la aserción;
    - volvé a correr con `changed`, que repite sólo lo que tu arreglo toca, y cerrá con el gate
      completo.
-4. Presupuesto: 2 intentos sobre el mismo error. Al tercero parás y escalás con el diagnóstico
+4. Presupuesto: el que imprime el gate (`loop.maxAttempts`, 2 en este repo) sobre el mismo error.
+   Agotado, parás y escalás con el diagnóstico
    (qué probaste, qué descartaste, qué falta saber).
 
 Nunca reportes "listo" sin gate completo verde.

@@ -7032,8 +7032,8 @@ if (corre("biblioteca")) {
       conf(undefined);
       const sinBiblioteca = hook("dónde se parsea el config y qué dice la documentación sobre eso");
       if (!docsRoute) skip("graph-first: the border with the librarian", "the config has no `library` route in `sdd.routes`");
-      else if (/`kb\/`\) NO es de este índice: es del subagente `librarian`/.test(codigo) && !/PARALELO/.test(codigo) && /explorer` y `librarian` en PARALELO/.test(mixta) && !/librarian/.test(sinBiblioteca))
-        ok("graph-first: names the librarian for the docs, asks for both subagents in parallel on a mixed question, and says nothing of it without `library`");
+      else if (/`kb\/`\) no está en este índice: la indexa la biblioteca \(`librarian`\)/.test(codigo) && !/en paralelo/.test(codigo) && /explorer` y `librarian` en paralelo/.test(mixta) && !/librarian/.test(sinBiblioteca))
+        ok("graph-first: names the librarian for the docs, offers both subagents in parallel on a mixed question, and says nothing of it without `library`");
       else bad("graph-first: the border with the librarian", `code: ${codigo.slice(-200)} · mixed: ${mixta.slice(-200)} · without library: ${/librarian/.test(sinBiblioteca)}`);
     } catch (e) {
       bad("graph-first: border cases", e.stack?.split("\n").slice(0, 3).join(" · ") ?? String(e));

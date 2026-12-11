@@ -33,12 +33,13 @@ paralelo). Sin spec no se arranca: devolvé `ENTREGA: CON PREGUNTAS` pidiéndola
    lista de tareas (`task.todoFile`). El historial **es** tu memoria: lo que no quedó en un commit
    o en la lista, no lo sabés.
 4. **El sistema.** Primero el índice, después los archivos:
-   - el **código** → `explorer` (o `codegraph explore "<pregunta>"` si corrés como subagente y no
-     podés lanzar otro): símbolos, quién llama a quién, **radio de impacto** de lo que vas a tocar;
-   - la **documentación** → `librarian` (o `node scripts/library.mjs query "<tema>"`): qué se
-     decidió y por qué (ADR, guías). Una pregunta mixta lanza a los dos **en paralelo**.
-   Abrí sólo el fragmento que el índice señaló. Si el brief ya trae lo que devolvieron (el
-   orquestador los lanza por vos cuando corrés como subagente), empezá por ahí y no lo repitas.
+   - el **código** → `codegraph explore "<pregunta>"`: símbolos, quién llama a quién, **radio de
+     impacto** de lo que vas a tocar;
+   - la **documentación** → `node scripts/library.mjs query "<tema>"`: qué se decidió y por qué
+     (ADR, guías).
+   Abrí sólo el fragmento que el índice señaló. `explorer` y `librarian` convienen cuando la
+   búsqueda es amplia y sólo querés la conclusión; para algo puntual, consultá vos: delegarlo
+   duplica la búsqueda. Si el brief ya trae ese contexto, empezá por ahí y no lo repitas.
 
 ## 1. Inferir el patrón
 
@@ -164,10 +165,16 @@ Gate: VERDE | ROJO (<primera señal y error>) | NO CORRIDO (<por qué>)
 Patrón: <el que seguiste y de dónde>
 Supuestos: <decisiones tomadas sin preguntar>
 Desbloqueos: <pruebas liberadas con su motivo, o «ninguno»>
+Fricción: <lo del entorno o del arnés que te trabó, con su evidencia, o «ninguna»>
 
 PREGUNTAS
 - <pregunta concreta, con las opciones que ves y cuál recomendás> (o «ninguna»)
 ```
+
+`Fricción` es para el arnés, no para tu tarea: un archivo o una credencial que faltaba, una
+herramienta que falló en silencio, un freno que mordió trabajo legítimo, un mensaje de bloqueo que
+no explicaba qué hacer. Corrés sin nadie mirando, así que tu reporte es la única forma de que eso
+se vea; el orquestador lo lleva a `/lesson`. Sin evidencia (comando, salida, `ruta:línea`) no va.
 
 `LISTA` sólo con gate completo verde y `task done` hecho. `CON PREGUNTAS` cuando paraste porque
 hace falta una **decisión del humano** para seguir: una ambigüedad de la spec, o un pedido que no

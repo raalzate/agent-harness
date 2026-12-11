@@ -3,14 +3,14 @@
 > GENERADO por `node scripts/library.mjs index`: no se edita a mano. Lo consulta el subagente
 > `librarian`; lo verifica la señal del gate `library index (docs)`.
 
-48 entradas en 6 bases · 46 documentos (no estructurado) · 1 tablas · 1 grafos (estructurado).
+49 entradas en 6 bases · 47 documentos (no estructurado) · 1 tablas · 1 grafos (estructurado).
 
 ## Bases de conocimiento
 
 | Base | Concepto | Qué NO entra | Entradas |
 |---|---|---|---|
 | [metodo](#metodo) | Por qué existe el arnés: la teoría, el método y la evidencia | cómo se instala, cómo se configura, decisiones puntuales | 5 |
-| [diseno](#diseno) | Decisiones de diseño: arquitectura y ADR, con su porqué | la teoría general (metodo) y el uso diario (flujo) | 20 |
+| [diseno](#diseno) | Decisiones de diseño: arquitectura y ADR, con su porqué | la teoría general (metodo) y el uso diario (flujo) | 21 |
 | [instalacion](#instalacion) | Instalar y portar el arnés en otro repo, stack o plataforma | el trabajo diario una vez instalado (flujo) | 5 |
 | [flujo](#flujo) | El ciclo de trabajo: ramas, registro, SDD, CI/CD, despliegue y worktrees | cómo funciona cada pieza del arnés por dentro (referencia) | 6 |
 | [referencia](#referencia) | El arnés por dentro: claves del config, señales, índices, panel, evaluaciones, seguridad y recetas | el porqué de fondo (metodo) y los incidentes (incidentes) | 11 |
@@ -54,6 +54,7 @@
 | [ADR 0017 — STATUS.md es una bitácora y el estado es su proyección](decisions/0017-status-como-bitacora.md) | documento | STATUS.md es lo que el hook SessionStart le presenta al agente como verdad. Se editaba en el lugar: una fila de señal se reescribía sin dejar rastro de lo que decía antes, sin autor y con una sola fecha para todo el arc… |
 | [ADR 0018 — Límites por diseño: lo que el arnés no hace a propósito](decisions/0018-limites-por-diseno.md) | documento | La «Deuda conocida» de STATUS.md mezclaba dos cosas distintas: |
 | [ADR 0019 — El gate incremental: modos de desarrollo, caché, carriles y cerrojo](decisions/0019-gate-incremental.md) | documento | El gate corría todas las señales, en serie, siempre. En este repo eso son tres minutos; en un repo portado con suites de producto fueron veintiuno, y arreglar un hook costaba repetirlos enteros. Un gate caro no se corre… |
+| [ADR 0020 — Desatar el arnés: frenos en el borde, criterio en las instrucciones](decisions/0020-desatar-el-arnes.md) | documento | Un arnés acumula estructura que en su momento ayudó y que con un modelo más capaz pasa a estorbar. La guía de Anthropic Unhobbling agent harnesses (2026-12-08) lo mide sobre un banco de juguete: la delegación obligatori… |
 
 ## instalacion
 

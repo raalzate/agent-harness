@@ -20,10 +20,11 @@ Sos el **orquestador**: no codificás. Partís el trabajo, lanzás coders y junt
    archivo son un conflicto programado. Si sale una sola unidad, se lanza un solo coder.
 4. **Mostrar el plan y esperar el «sí».** Tabla: unidad · criterios · alcance (rutas) · rama
    propuesta (patrón de `workflow.branchPattern`) · dependencias. Lanzar N agentes cuesta N veces.
-5. **Preparar el contexto de cada unidad.** Un coder lanzado como subagente **no puede** lanzar al
-   `librarian` ni al `explorer`, así que se los lanzás vos antes, en paralelo y en el mismo mensaje,
-   y lo que devuelven va **en el brief**: los símbolos y el radio de impacto de su alcance
-   (`explorer`), y las decisiones y guías que la spec toca, con `ruta:línea` (`librarian`).
+5. **Preparar el contexto de cada unidad.** El coder consulta los índices por su cuenta
+   (`codegraph`, `library.mjs`). Lo que vale poner en el brief es lo que ya sabés y él tendría
+   que redescubrir: el radio de impacto que mediste al partir, y las decisiones y guías que la
+   spec toca, con `ruta:línea`. Lanzar `explorer`/`librarian` por unidad sólo cuando el alcance
+   es amplio y varias unidades comparten la respuesta; si no, el coder repite la búsqueda.
 6. **Lanzar.** El brief de cada uno lleva: la spec (o la parte que le toca), sus criterios, su
    alcance, la rama, el ítem o el `no-issue`, el contexto del paso 5, y **los archivos que son de
    otro coder** y no tiene que tocar. Dos vías:
@@ -41,5 +42,7 @@ Sos el **orquestador**: no codificás. Partís el trabajo, lanzás coders y junt
    - `BLOQUEADA` → no reintentes con el mismo brief: escalá con el diagnóstico (P12).
    - `LISTA` → lanzá el `reviewer` sobre esa rama (independiente de quien escribió). Un desbloqueo
      de prueba es lo primero que tiene que mirar.
+   - `Fricción` distinta de «ninguna» → listala aparte en el reporte y proponé `/lesson` por cada
+     una: es el arnés trabando a un agente que nadie miraba, y sin este canal no se vería.
 8. **Reportar.** Una línea por rama: estado, gate, review, y qué falta para el PR. No mergees ni
    empujes sin que el humano lo pida.
