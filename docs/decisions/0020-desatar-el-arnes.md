@@ -34,7 +34,8 @@ Revisado contra esa guía, el arnés tenía:
 - **Los frenos no cambian.** Ningún `deny`, ninguna señal del gate, ningún presupuesto se aflojó:
   la guía pide quitar estructura del *prompt*, no los bordes.
 - **Regla `REFUERZO`** del lint (`patterns`): en subagentes, comandos, skills y `CLAUDE.md` no van
-  `IMPORTANT`/`MUST`/`CRITICAL` ni rituales («double-check», «verificá dos veces», `<brainstorm>`,
+  `IMPORTANT`/`MUST`/`CRITICAL`, ni `NUNCA`/`SIEMPRE`/`JAMÁS`/`OBLIGATORIO`/`PROHIBIDO` en
+  mayúsculas, ni rituales («double-check», «verificá dos veces», `<brainstorm>`,
   «think step by step»). Si hace falta más esfuerzo se sube `effort`; la verificación la hace el
   gate al final.
 - **Línea `Fricción:`** en la salida del `coder`, y `/code` la lleva a `/lesson`. Es la forma de que
@@ -45,9 +46,10 @@ Revisado contra esa guía, el arnés tenía:
 
 - Sin el mandato, el agente puede abrir un archivo a mano donde el índice habría contestado más
   barato. Se acepta: el costo de leer de más es acotado y visible; el de delegar siempre, no.
-- `REFUERZO` caza sólo inglés en mayúsculas y unas pocas frases. Los refuerzos en español
-  («NUNCA», «NO») son también palabras legítimas en prosa y un patrón que los cace mordería de más
-  (P3); quedan al `reviewer`.
+- `REFUERZO` no caza «NO» ni «ANTES» en mayúsculas: también marcan una frontera legítima
+  («NO cubre la documentación») y un patrón que los cace mordería de más (P3); quedan al
+  `reviewer`. Las palabras que en mayúsculas sólo son refuerzo (NUNCA, SIEMPRE, JAMÁS,
+  OBLIGATORIO, PROHIBIDO) sí entran: en minúscula, en prosa, pasan.
 
 ## Prueba de vida
 

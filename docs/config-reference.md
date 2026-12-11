@@ -356,6 +356,12 @@ La clase de regla más usada al portar. `id` aparece en la salida del lint y en 
 que ponele un nombre que se pueda buscar. `message` explica **por qué** y **qué hacer en su lugar**:
 el agente lo lee cuando lo bloqueás.
 
+`samples` y `nonSamples` (opcionales, listas de texto) son la prueba de vida de un patrón con
+alternativas. El self-test deriva **una** muestra del patrón, y con `(A|B|C)` esa muestra es `A`:
+B y C podían no morder nunca con el caso en verde. Cada texto de `samples` tiene que hacer fallar
+el lint con este `id`, y ninguno de `nonSamples` (lo que la regla deja pasar a propósito: la misma
+palabra en minúscula, un uso legítimo) puede hacerlo. Ejemplo: la regla `REFUERZO` de este repo.
+
 ---
 
 ## `tests` — el `.only(` olvidado

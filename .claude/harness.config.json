@@ -416,10 +416,12 @@
       "message": "en un hook, stdout ES la interfaz con el agente (UserPromptSubmit y SessionStart inyectan su stdout al contexto). Usá `allow(mensaje)` / `deny(mensaje)` de harness.mjs."
     },
     {
-      "$comment": "Lo que el agente lee como instrucción (subagentes, comandos, skills, CLAUDE.md) no lleva refuerzos en mayúsculas ni rituales de verificación o de razonamiento guionado. Con los modelos actuales un refuerzo es una señal de esfuerzo sin calibrar (sube el costo, no el acierto), «verificá dos veces» repite lo que el modelo ya hace y lo que de verdad verifica es el gate al final, y el razonamiento guionado lo reemplaza el pensamiento intercalado. Ver docs/decisions/0020-desatar-el-arnes.md. Distingue mayúsculas: «important» en prosa pasa.",
+      "$comment": "Lo que el agente lee como instrucción (subagentes, comandos, skills, CLAUDE.md) no lleva refuerzos en mayúsculas ni rituales de verificación o de razonamiento guionado. Con los modelos actuales un refuerzo es una señal de esfuerzo sin calibrar (sube el costo, no el acierto), «verificá dos veces» repite lo que el modelo ya hace y lo que de verdad verifica es el gate al final, y el razonamiento guionado lo reemplaza el pensamiento intercalado. Ver docs/decisions/0020-desatar-el-arnes.md. Distingue mayúsculas: «important» o «nunca» en prosa pasan. «NO» y «ANTES» en mayúsculas quedan afuera a propósito: también se usan para marcar una frontera («NO cubre la documentación») y un patrón que los cace mordería de más; ésos son del `reviewer`.",
       "id": "REFUERZO",
-      "pattern": "\\b(IMPORTANT|MUST|CRITICAL)\\b|\\bdouble[- ]check|\\bverific[áa] dos veces\\b|<brainstorm>|\\bthink step by step\\b|\\bpens[áa] en voz alta\\b",
+      "pattern": "\\b(IMPORTANT|MUST|CRITICAL|NUNCA|SIEMPRE|JAMÁS|OBLIGATORI[OA]|PROHIBID[OA])(?![\\wÁÉÍÓÚÑáéíóúñ])|\\b[Dd]ouble[- ]check|\\b[Vv]erific[áa] dos veces\\b|<brainstorm>|\\b[Tt]hink step by step\\b|\\b[Pp]ens[áa] en voz alta\\b",
       "appliesTo": "^(\\.claude/(agents|commands|skills)/.+|CLAUDE)\\.md$",
+      "samples": ["You MUST run it.", "CRITICAL: stop.", "NUNCA edites esto.", "SIEMPRE corré el gate.", "Esto es OBLIGATORIO.", "JAMÁS lo saltees.", "Está PROHIBIDO.", "Please double-check the result.", "Verificá dos veces el diff.", "Usá <brainstorm> antes.", "Think step by step.", "Pensá en voz alta."],
+      "nonSamples": ["Es importante leer el error.", "nunca edites el lock a mano", "siempre que haya índice", "NO cubre la documentación", "Corré el gate ANTES de cerrar", "los campos OBLIGATORIOS del config"],
       "message": "refuerzo o ritual en una instrucción al agente. En vez de gritar, decí cuándo aplica la regla y por qué; si hace falta más esfuerzo, se sube `effort`, no el volumen; y la verificación la hace el gate al final, no un «revisá dos veces» a mitad de camino (docs/decisions/0020-desatar-el-arnes.md)."
     },
     {
