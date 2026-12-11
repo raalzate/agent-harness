@@ -12,7 +12,7 @@
       "id": "diseno",
       "concept": "Decisiones de diseño: arquitectura y ADR, con su porqué",
       "scope": "la teoría general (metodo) y el uso diario (flujo)",
-      "entries": 20
+      "entries": 21
     },
     {
       "id": "instalacion",
@@ -553,6 +553,20 @@
         "Qué significa ahora «gate verde»",
         "Lo que se acepta a sabiendas",
         "Lo que se descartó",
+        "Prueba de vida"
+      ]
+    },
+    {
+      "path": "docs/decisions/0020-desatar-el-arnes.md",
+      "kind": "document",
+      "base": "diseno",
+      "title": "ADR 0020 — Desatar el arnés: frenos en el borde, criterio en las instrucciones",
+      "summary": "Un arnés acumula estructura que en su momento ayudó y que con un modelo más capaz pasa a estorbar. La guía de Anthropic Unhobbling agent harnesses (2026-12-08) lo mide sobre un banco de juguete: la delegación obligatori…",
+      "headings": [
+        "ADR 0020 — Desatar el arnés: frenos en el borde, criterio en las instrucciones",
+        "Contexto",
+        "Decisión",
+        "Lo que se acepta a sabiendas",
         "Prueba de vida"
       ]
     },

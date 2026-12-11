@@ -416,6 +416,15 @@
       "message": "en un hook, stdout ES la interfaz con el agente (UserPromptSubmit y SessionStart inyectan su stdout al contexto). Usá `allow(mensaje)` / `deny(mensaje)` de harness.mjs."
     },
     {
+      "$comment": "Lo que el agente lee como instrucción (subagentes, comandos, skills, CLAUDE.md) no lleva refuerzos en mayúsculas ni rituales de verificación o de razonamiento guionado. Con los modelos actuales un refuerzo es una señal de esfuerzo sin calibrar (sube el costo, no el acierto), «verificá dos veces» repite lo que el modelo ya hace y lo que de verdad verifica es el gate al final, y el razonamiento guionado lo reemplaza el pensamiento intercalado. Ver docs/decisions/0020-desatar-el-arnes.md. Distingue mayúsculas: «important» o «nunca» en prosa pasan. «NO» y «ANTES» en mayúsculas quedan afuera a propósito: también se usan para marcar una frontera («NO cubre la documentación») y un patrón que los cace mordería de más; ésos son del `reviewer`.",
+      "id": "REFUERZO",
+      "pattern": "\\b(IMPORTANT|MUST|CRITICAL|NUNCA|SIEMPRE|JAMÁS|OBLIGATORI[OA]|PROHIBID[OA])(?![\\wÁÉÍÓÚÑáéíóúñ])|\\b[Dd]ouble[- ]check|\\b[Vv]erific[áa] dos veces\\b|<brainstorm>|\\b[Tt]hink step by step\\b|\\b[Pp]ens[áa] en voz alta\\b",
+      "appliesTo": "^(\\.claude/(agents|commands|skills)/.+|CLAUDE)\\.md$",
+      "samples": ["You MUST run it.", "CRITICAL: stop.", "NUNCA edites esto.", "SIEMPRE corré el gate.", "Esto es OBLIGATORIO.", "JAMÁS lo saltees.", "Está PROHIBIDO.", "Please double-check the result.", "Verificá dos veces el diff.", "Usá <brainstorm> antes.", "Think step by step.", "Pensá en voz alta."],
+      "nonSamples": ["Es importante leer el error.", "nunca edites el lock a mano", "siempre que haya índice", "NO cubre la documentación", "Corré el gate ANTES de cerrar", "los campos OBLIGATORIOS del config"],
+      "message": "refuerzo o ritual en una instrucción al agente. En vez de gritar, decí cuándo aplica la regla y por qué; si hace falta más esfuerzo, se sube `effort`, no el volumen; y la verificación la hace el gate al final, no un «revisá dos veces» a mitad de camino (docs/decisions/0020-desatar-el-arnes.md)."
+    },
+    {
       "$comment": "Nace de un incidente: la lista de leyes de la página salió publicada con una palabra por línea. La construcción se eliminó de todo el HTML antes de instalar la regla, así que la regla no bloquea nada legítimo hoy.",
       "id": "GRIDLI",
       "pattern": "li \\{[^}]*display:\\s*(grid|flex)",
@@ -533,7 +542,7 @@
   },
   "status": {
     "file": "STATUS.md",
-    "reminder": "Recordá: nada se entrega sin `npm run gate` verde · índice de símbolos (Serena) antes de abrir archivos · lecciones con `/lesson`.",
+    "reminder": "Recordá: nada se entrega sin `npm run gate` verde · `codegraph explore` para encontrar código · lecciones con `/lesson`.",
     "events": {
       "$comment": "STATUS.md as event sourcing (scripts/status.mjs): an append-only log (seq · timestamp · author · event · key · what happened · evidence) and the current state as a projection replayed from it. `journal` is where the gate appends a `gate.verdict` event when the verdict CHANGES (or the last one is older than `heartbeatDays`, so the date in STATUS.md does not go stale under steady green) — under .git/ (P7), and `sync`/`record` move it into the log. One file, no text twice: the projection is an index (verdict word + `#seq` per signal, title per debt item) and the full text lives only in its log row; a gotcha's event carries its title and a pointer, not a copy. `staleDays` is when a signal not re-verified or a debt item still open becomes a warning. Without this key the ledger is off.",
       "journal": ".git/harness-status-journal.jsonl",
@@ -741,7 +750,7 @@
           "\\bknowledge base\\b",
           "\\b(re-?)?index (the )?doc"
         ],
-        "message": "Pregunta sobre la DOCUMENTACIÓN → delegala al subagente `librarian` (`docs/biblioteca.md`): consulta el índice de `library` por tipo (tabla para un dato, grafo para una relación, documento para un porqué), lee sólo lo señalado y contesta con ruta:línea y `COBERTURA:`. No abras los docs a mano ni contestes de memoria. Si la pregunta TAMBIÉN toca código, es mixta: lanzá `explorer` (código, codegraph) y `librarian` (docs) en PARALELO, en el mismo mensaje, y cruzá las dos respuestas — la frontera es la fuente, no la forma de la pregunta. Indexar o migrar: skills `library-index` y `library-migrate`."
+        "message": "Pregunta sobre la documentación (`docs/biblioteca.md`): `node scripts/library.mjs query \"<tema>\"` la ubica por tipo (tabla para un dato, grafo para una relación, documento para un porqué) y da `ruta:línea`; leé sólo eso y citalo, porque una respuesta sin cita no se distingue de una recordada. Si la búsqueda es amplia y sólo querés la conclusión, el subagente `librarian` la hace fuera de tu contexto. Pregunta mixta (código y docs) con las dos búsquedas amplias: `explorer` y `librarian` en paralelo, cada uno con su fuente. Indexar o migrar: skills `library-index` y `library-migrate`."
       },
       {
         "route": "none",

@@ -14,6 +14,7 @@ Pedido: `$ARGUMENTS` (vacío = la rama actual; una rama = esa; `--run <id>` = es
    - verde acá y roja en CI → es el entorno (SO, rutas, shell, variables): el arreglo va en el
      código que asumió el entorno, con su caso de prueba, no en el pipeline;
    - roja también acá → corré el gate local y arreglá ahí primero (`/gate`).
-4. Presupuesto: 2 intentos sobre el mismo error. Al tercero parás y escalás con el diagnóstico.
+4. Presupuesto: el de `loop.maxAttempts` (2 en este repo) sobre el mismo error. Agotado, parás y
+   escalás con el diagnóstico.
 
 Nunca digas «es flaky» sin la línea del error que lo demuestra.

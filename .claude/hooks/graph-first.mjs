@@ -61,12 +61,14 @@ const mixta =
 allow(
   [
     "## Índice del repo (hook graph-first)",
-    `- Hay grafo construido en \`${config.graph.graphFile}\`: **consultalo antes de abrir archivos**.`,
-    `- \`${config.graph.queryCommand}\` devuelve un subgrafo (símbolo, archivo, relación, radio de impacto) en vez del árbol completo.`,
-    `- Abrir archivos es el ÚLTIMO recurso, y sólo el fragmento que el índice señaló: leer de más es la forma cara de contestar con la mitad del mapa.`,
-    `- El subagente \`explorer\` sigue valiendo para lo que el índice no cubre en el CÓDIGO (strings, comentarios, config).`,
-    docsAgent ? `- La documentación (\`${lib.root ?? "docs"}/\`) NO es de este índice: es del subagente \`${docsAgent}\`, que consulta la biblioteca.` : null,
-    mixta ? `- **Pregunta mixta (código y documentación):** lanzá \`explorer\` y \`${docsAgent}\` en PARALELO, en el mismo mensaje, cada uno con su fuente; después cruzá las dos respuestas.` : null,
+    // Cuándo conviene, no una orden: un modelo que ya sabe buscar rinde más con el criterio que
+    // con el mandato, y una delegación obligatoria repite búsquedas (el especialista busca, el
+    // principal vuelve a buscar). Ver docs/decisions/0020-desatar-el-arnes.md.
+    `- Hay grafo construido en \`${config.graph.graphFile}\`. Para «dónde está X» o «quién usa Y», \`${config.graph.queryCommand}\` contesta en una llamada con símbolos, relaciones y radio de impacto; leer el árbol a mano da la mitad del mapa a más costo.`,
+    `- Si ya sabés qué archivo y qué fragmento necesitás, leelo directo: el índice sirve para encontrar, no es un peaje.`,
+    `- El subagente \`explorer\` conviene cuando la búsqueda es amplia y sólo querés la conclusión, no los volcados en tu contexto.`,
+    docsAgent ? `- La documentación (\`${lib.root ?? "docs"}/\`) no está en este índice: la indexa la biblioteca (\`${docsAgent}\`).` : null,
+    mixta ? `- Pregunta mixta (código y documentación): si las dos búsquedas son amplias, \`explorer\` y \`${docsAgent}\` en paralelo, cada uno con su fuente, ahorran tiempo; si una es puntual, hacela vos.` : null,
     panorama ? "" : null,
     panorama || null,
   ]

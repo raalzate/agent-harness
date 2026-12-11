@@ -861,7 +861,9 @@ if (abortadas.length && !fallidas.length) {
     const intentos = fallidas.map((n) => libroActual[n]?.intentos).filter(Boolean);
     console.log(`Leé el error real (archivo, línea, mensaje) antes de reintentar. Mismo error ${Math.max(...intentos, 1)} vez/veces de ${loop.maxAttempts + 1}: a la ${loop.maxAttempts + 1}ª se para y se escala. Reintentá sólo con hipótesis nueva.`);
   } else {
-    console.log("Leé el error real (archivo, línea, mensaje) antes de reintentar. Presupuesto: 2 intentos sobre el mismo error.");
+    // Sin `loop` nadie cuenta: citar un número que ningún mecanismo hace cumplir es un límite
+    // inventado, y el agente no puede planear contra un límite que no existe.
+    console.log("Leé el error real (archivo, línea, mensaje) antes de reintentar, y reintentá sólo con hipótesis nueva.");
   }
   if (config.gate?.retryCommand) console.log(`Para volver a correr SÓLO lo rojo, como un pipeline que se reanuda: \`${config.gate.retryCommand}\` (señal de desarrollo; el entregable sigue siendo \`${config.gate?.command ?? "node scripts/gate.mjs"}\`).`);
   if (config.gate?.changedCommand && MODE !== "changed") console.log(`Mientras arreglás, \`${config.gate.changedCommand}\` corre sólo las señales que tocan lo que cambiaste (también de desarrollo).`);

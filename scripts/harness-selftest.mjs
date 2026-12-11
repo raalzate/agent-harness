@@ -3460,6 +3460,22 @@ for (const regla of config.patterns ?? []) {
   const r = lint(archivo, `${texto}\n`);
   if (r.status !== 0 && r.out.includes(regla.id)) ok(`lint PATRON ${regla.id} muerde`);
   else bad(`lint PATRON ${regla.id} muerde`, `exit ${r.status} sobre \`${archivo}\`: ${r.out.trim() || "sin salida"}`);
+
+  // La muestra derivada prueba UNA alternativa del patrón: con `(A|B|C)` sale `A`, y B y C
+  // podían no morder nunca con el caso en verde. `samples` las nombra (cada una tiene que
+  // morder) y `nonSamples` dice lo que NO tiene que morder (P3): lo que el patrón dejaría
+  // pasar a propósito, como la misma palabra en minúscula.
+  const fallos = [
+    ...(regla.samples ?? []).filter((m) => {
+      const x = lint(archivo, `${m}\n`);
+      return !(x.status !== 0 && x.out.includes(regla.id));
+    }).map((m) => `no muerde «${m}»`),
+    ...(regla.nonSamples ?? []).filter((m) => lint(archivo, `${m}\n`).out.includes(regla.id)).map((m) => `muerde de más «${m}»`),
+  ];
+  if (regla.samples?.length || regla.nonSamples?.length) {
+    if (!fallos.length) ok(`lint PATRON ${regla.id}: ${regla.samples?.length ?? 0} muestra(s) muerden, ${regla.nonSamples?.length ?? 0} inocente(s) pasan`);
+    else bad(`lint PATRON ${regla.id}: muestras declaradas`, fallos.join(" · "));
+  }
 }
 
 // 4b. PUREZA: un import prohibido en la capa pura es rojo, en la SINTAXIS de este repo.
@@ -7032,8 +7048,8 @@ if (corre("biblioteca")) {
       conf(undefined);
       const sinBiblioteca = hook("dónde se parsea el config y qué dice la documentación sobre eso");
       if (!docsRoute) skip("graph-first: the border with the librarian", "the config has no `library` route in `sdd.routes`");
-      else if (/`kb\/`\) NO es de este índice: es del subagente `librarian`/.test(codigo) && !/PARALELO/.test(codigo) && /explorer` y `librarian` en PARALELO/.test(mixta) && !/librarian/.test(sinBiblioteca))
-        ok("graph-first: names the librarian for the docs, asks for both subagents in parallel on a mixed question, and says nothing of it without `library`");
+      else if (/`kb\/`\) no está en este índice: la indexa la biblioteca \(`librarian`\)/.test(codigo) && !/en paralelo/.test(codigo) && /explorer` y `librarian` en paralelo/.test(mixta) && !/librarian/.test(sinBiblioteca))
+        ok("graph-first: names the librarian for the docs, offers both subagents in parallel on a mixed question, and says nothing of it without `library`");
       else bad("graph-first: the border with the librarian", `code: ${codigo.slice(-200)} · mixed: ${mixta.slice(-200)} · without library: ${/librarian/.test(sinBiblioteca)}`);
     } catch (e) {
       bad("graph-first: border cases", e.stack?.split("\n").slice(0, 3).join(" · ") ?? String(e));

@@ -24,7 +24,7 @@ otro: **la regla existía y no frenó nada** → hace falta un mecanismo más fu
 | Comando o script | media | `.claude/commands/`, `scripts/` |
 | Entrada en memoria | baja | `docs/gotchas.md`, `CLAUDE.md` |
 
-Markdown es el ÚLTIMO recurso, no el primero. Si elegís markdown, escribí explícitamente por qué
+Markdown es el último recurso, no el primero: es lo único de la tabla que no frena nada. Si elegís markdown, escribí explícitamente por qué
 la regla no es verificable por máquina.
 
 Si agregaste un freno, agregá **también su caso al self-test**: un freno sin prueba de vida es

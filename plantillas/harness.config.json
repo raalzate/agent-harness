@@ -520,7 +520,7 @@
           "\\bknowledge base\\b",
           "\\b(re-?)?index (the )?doc"
         ],
-        "message": "Pregunta sobre la DOCUMENTACIÓN → delegala al subagente `librarian` (`docs/biblioteca.md`): consulta el índice de `library` por tipo (tabla para un dato, grafo para una relación, documento para un porqué), lee sólo lo señalado y contesta con ruta:línea y `COBERTURA:`. No abras los docs a mano ni contestes de memoria. Si la pregunta TAMBIÉN toca código, es mixta: lanzá `explorer` (código, codegraph) y `librarian` (docs) en PARALELO, en el mismo mensaje, y cruzá las dos respuestas — la frontera es la fuente, no la forma de la pregunta. Indexar o migrar: skills `library-index` y `library-migrate`."
+        "message": "Pregunta sobre la documentación (`docs/biblioteca.md`): `node scripts/library.mjs query \"<tema>\"` la ubica por tipo (tabla para un dato, grafo para una relación, documento para un porqué) y da `ruta:línea`; leé sólo eso y citalo, porque una respuesta sin cita no se distingue de una recordada. Si la búsqueda es amplia y sólo querés la conclusión, el subagente `librarian` la hace fuera de tu contexto. Pregunta mixta (código y docs) con las dos búsquedas amplias: `explorer` y `librarian` en paralelo, cada uno con su fuente. Indexar o migrar: skills `library-index` y `library-migrate`."
       },
       {
         "route": "none",
