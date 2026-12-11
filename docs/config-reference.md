@@ -696,7 +696,8 @@ delegar en `librarian` y `explorer`, cosa que un subagente no puede— dentro de
 | `command` | argv del agente; el brief entra por **stdin**, nunca interpolado. Corre con `cwd` en el worktree, así que los hooks se anclan a él |
 | `worktreeDir` | dónde se crea `wt-<unit>`, relativo al repo. Una ruta que cae **dentro** de la raíz se rechaza |
 | `setupCommand` | argv que prepara el worktree antes de que el agente mida nada (git no trae dependencias). Si falla, la corrida falla |
-| `timeoutMs` | tope de la corrida |
+| `timeoutMs` | tope de la corrida (default 1 h). Se le **dice** al coder: al final del brief va una línea con los minutos y la hora de corte, porque un límite que el agente no ve es uno contra el que no puede planear — lo cortan a mitad de una edición en vez de commitear lo que tiene y cerrar con veredicto |
+| `resourcesMessage` | opcional: el texto de esa línea, con `{minutes}` y `{deadline}`. Sin la clave va un default en español |
 
 Sin `--apply` es dry-run (P9). La rama tiene que casar `workflow.branchPattern`, sale de
 `origin/<workflow.baseBranch>` si existe, y no puede existir de antes. El veredicto es la línea de
