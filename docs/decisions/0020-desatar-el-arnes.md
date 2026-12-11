@@ -42,6 +42,35 @@ Revisado contra esa guía, el arnés tenía:
   el arnés se entere de lo que le hace a un agente desatendido.
 - **El presupuesto se cita desde `loop`**, nunca como literal.
 
+## El esfuerzo, medido (2026-12-11)
+
+La guía pide controlar la profundidad con `effort` y no con prosa, y medir antes de cambiar.
+`npm run eval:ai` ganó para eso el costo por llamada (`aiEval.usage`) y `--effort=<nivel>`
+(`aiEval.effortArgs`). Cinco subagentes sensores, 21 casos, 2 repeticiones por nivel:
+
+| Nivel | Aciertos | Costo total | Calidad (juez) |
+|---|---|---|---|
+| por defecto | 42/42 | $3,99 | 0,91 |
+| low | 41/42 | $2,83 | 0,93 |
+| medium | 41/42 | $3,94 | 0,89 |
+| high | 42/42 | $4,45 | 0,93 |
+
+El único fallo en low fue del `librarian` en una corrida donde `--effort` no le llegaba (su suite
+tiene comando propio): mismo config, otro resultado. Ése es el ruido de n=2, y por eso las dudas se
+confirmaron aparte: el `reviewer` a 4 repeticiones dio 24/24 en low contra 23/24 por defecto
+(−26 % costo, −43 % latencia), y el `librarian` medido bien quedó parejo en todos los niveles
+(−11 % en low; su caso inestable lo es en todos los niveles, así que es del caso o del agente, no
+del esfuerzo).
+
+**Decisión:** `effort: low` en `reviewer`, `gate-runner`, `ci-investigator`, `explorer` y
+`librarian`. `coder` queda sin fijar: no se midió, y su evaluación necesita herramientas reales.
+High no compró acierto en ninguna suite.
+
+**Hallazgo:** `claude -p --agent X` ignora el `effort` del frontmatter (medido: mismo costo que sin
+el campo); la documentación lo aplica a subagentes. Una evaluación que corre así medía el esfuerzo
+por defecto mientras producción corre otro, así que `ai-eval` pasa el del frontmatter
+(`aiEval.agentsDir`) cuando no se le pide uno.
+
 ## Lo que se acepta a sabiendas
 
 - Sin el mandato, el agente puede abrir un archivo a mano donde el índice habría contestado más

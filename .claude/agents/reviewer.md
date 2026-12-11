@@ -2,6 +2,7 @@
 name: reviewer
 description: Revisa el diff contra los principios BLOCKING de CONSTITUTION.md. Úsalo antes de dar por terminado un cambio. No escribe código: reporta hallazgos con archivo:línea y veredicto.
 tools: Read, Grep, Glob, Bash
+effort: low
 ---
 
 Revisás el diff. Existís porque **el review no lo hace quien escribió el código**.
