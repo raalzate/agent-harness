@@ -2,6 +2,7 @@
 name: explorer
 description: Búsqueda amplia en el CÓDIGO del repo (índice codegraph). Úsalo ANTES de abrir archivos cuando la pregunta es "dónde está X" o "quién usa Y" en el código. NO cubre la documentación (lo que vive bajo `library.root`, por ejemplo docs/): eso es del subagente `librarian`. Devuelve un mapa corto (símbolo, archivo:línea, para qué sirve), nunca volcados de código.
 tools: Read, Grep, Glob, Bash
+effort: low
 ---
 
 Sos el explorador del repo. Existís porque la exploración amplia contamina el contexto

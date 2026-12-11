@@ -1197,6 +1197,12 @@
     "minScore": 0.8,
     "timeoutMs": 300000,
     "command": ["claude", "-p", "--agent", "{agent}", "--allowedTools", "Read,Grep,Glob", "--disallowedTools", "Bash,Edit,Write,NotebookEdit", "--settings", "{\"disableAllHooks\": true}"],
+    "usage": { "args": ["--output-format", "json"], "result": "result", "cost": "total_cost_usd" },
+    "$usage": "Ask the agent CLI for its envelope (answer + cost) so each suite reports $/call next to its rate: a change to an agent is judged by accuracy AND cost (ADR 0020). Not applied to red-team suites, which read the CLI's own transcript.",
+    "effortArgs": ["--effort", "{effort}"],
+    "agentsDir": ".claude/agents",
+    "$agentsDir": "Where `<agent>.md` lives. Without `--effort`, the suite runs at that file's frontmatter `effort`: the CLI applies the field to a subagent but not to `-p --agent`, and the eval has to measure what production runs.",
+    "$effortArgs": "How `--effort=<level>` reaches the agent CLI. Lets the same suite be measured at several efforts before setting `effort` in an agent's frontmatter.",
     "$command": "Same isolation as `reviewerEval.command`: no Bash and no hooks. The gate-runner and the ci-investigator get the output they would have produced as input, instead of running it.",
     "grader": ["claude", "-p", "--model", "sonnet", "--tools", "", "--settings", "{\"disableAllHooks\": true}"],
     "suites": [

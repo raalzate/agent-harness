@@ -252,9 +252,16 @@ node scripts/ai-eval.mjs --only=gate-runner       # una suite
 node scripts/ai-eval.mjs --case="<nombre>"        # un caso
 node scripts/ai-eval.mjs --repeat=5               # más repeticiones
 node scripts/ai-eval.mjs --keep                   # conserva la corrida para `promptfoo view`
+node scripts/ai-eval.mjs --only=reviewer --effort=low   # la misma suite a otro esfuerzo (aiEval.effortArgs)
 node scripts/harness-eval.mjs --json > det.json   # el informe determinista, para sumarlo al de abajo
 node scripts/ai-eval.mjs --report informe.html --with-deterministic det.json
 ```
+
+Cada suite reporta su tasa **y** su costo por llamada (`aiEval.usage`). Un cambio a un agente se
+decide con los dos: igual acierto por menos plata es una mejora, y más acierto al triple también
+puede serlo, pero hay que verlo. Para fijar el `effort` de un agente se corre su suite a dos
+niveles con `--effort` y se comparan las dos líneas; con `--repeat` de 2 un fallo aislado (1/2) es
+ruido, no señal (ADR 0020).
 
 `--report` escribe **una página** con todo: por subagente y por caso, la entrada, cada respuesta,
 nuestro veredicto con su motivo y la razón del juez; arriba, lo que hay que mejorar, derivado de la

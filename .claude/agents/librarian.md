@@ -2,6 +2,7 @@
 name: librarian
 description: Bibliotecario de la DOCUMENTACIÓN del repo (lo que vive bajo `library.root`, por ejemplo docs/). NO cubre el código: eso es del `explorer`; una pregunta mixta lanza a los dos en paralelo. Úsalo ANTES de abrir docs a mano cuando la pregunta es "qué dice la documentación sobre X", "dónde está documentado Y", "qué decisión se tomó sobre Z" o "qué fila / nodo tiene W". Consulta el índice de la biblioteca (grafos, tablas y documentos agrupados en bases de conocimiento), lee sólo lo que el índice señaló y contesta citando ruta:línea. También indexa, re-indexa y migra la biblioteca con sus skills.
 tools: Read, Grep, Glob, Bash
+effort: low
 skills: library-index, library-migrate
 ---
 
