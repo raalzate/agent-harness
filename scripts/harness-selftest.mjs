@@ -5804,7 +5804,16 @@ process.exit(results.length ? 100 : 0);
 `,
       );
 
-      const bait = (agentName, { promptfoo = ["node", fake], minNode = "0.0.0", cases = null, extra = [] } = {}) => {
+      // Metered: answers in the CLI's JSON envelope only when asked for it, and writes down the
+      // effort it was launched with. A verdict found only because the regex reached into the JSON
+      // blob would hide a broken unwrap, so the envelope puts the verdict under `result` alone.
+      const effortSeen = path.join(tmp, "effort-seen");
+      agent(
+        "metered",
+        `const a = process.argv.slice(2);\nconst e = a.indexOf("--effort");\nfs.writeFileSync(${JSON.stringify(effortSeen)}, e === -1 ? "none" : a[e + 1]);\nconst v = t.includes("FAIL") ? "VEREDICTO: ROJO\\nscripts/x.mjs:3" : "VEREDICTO: VERDE";\nconsole.log(a.includes("--json-please") ? JSON.stringify({ result: v, total_cost_usd: 0.25 }) : v);`,
+      );
+
+      const bait = (agentName, { promptfoo = ["node", fake], minNode = "0.0.0", cases = null, extra = [], spec: more = {} } = {}) => {
         const file = path.join(tmp, `config-${agentName}.json`);
         fs.writeFileSync(
           file,
@@ -5818,6 +5827,7 @@ process.exit(results.length ? 100 : 0);
               minScore: 1,
               command: ["node", path.join(tmp, "{agent}.cjs")],
               grader: ["node", path.join(tmp, "grader.cjs")],
+              ...more,
               suites: [
                 {
                   agent: agentName,
@@ -5847,6 +5857,29 @@ process.exit(results.length ? 100 : 0);
       for (const d of leaked) fs.rmSync(path.join(d, touch), { force: true });
       if (/quality 0\.70/.test(good.out)) ok("AI eval: the rubric score is read from promptfoo's grading, not from namedScores (weight 0 shows 0 there)");
       else bad("AI eval: the rubric score is reported", good.out.trim().slice(0, 240));
+
+      // Cost and effort: a change to an agent is judged by accuracy AND cost (ADR 0020), and the
+      // lever for depth is `effort`, so the eval has to be able to set it and to read what it cost.
+      const metered = { usage: { args: ["--json-please"], result: "result", cost: "total_cost_usd" }, effortArgs: ["--effort", "{effort}"] };
+      const priced = bait("metered", { spec: metered, extra: ["--effort=low"] });
+      const effortGot = fs.existsSync(effortSeen) ? fs.readFileSync(effortSeen, "utf8") : "";
+      if (priced.status === 0 && /2\/2.*red/.test(priced.out) && /\$0\.250\/call/.test(priced.out) && effortGot === "low")
+        ok("AI eval: with `usage` the verdict is read from the envelope's result and the suite reports its cost per call; `--effort` reaches the agent");
+      else bad("AI eval: cost and effort", `exit ${priced.status} · effort seen «${effortGot}»: ${priced.out.trim().slice(0, 240)}`);
+      // Without `--effort`, the eval measures what production runs: the agent's frontmatter effort.
+      // `claude -p --agent` ignores that field, so a suite run bare measured the default effort
+      // while the subagent ran at another — the number was not about the agent in use.
+      fs.mkdirSync(path.join(tmp, "agents"), { recursive: true });
+      fs.writeFileSync(path.join(tmp, "agents", "metered.md"), "---\nname: metered\ntools: Read\neffort: high\n---\nbody\n");
+      fs.rmSync(effortSeen, { force: true });
+      const fromFile = bait("metered", { spec: { ...metered, agentsDir: "agents" } });
+      const effortFile = fs.existsSync(effortSeen) ? fs.readFileSync(effortSeen, "utf8") : "";
+      if (fromFile.status === 0 && effortFile === "high" && /effort high/.test(fromFile.out))
+        ok("AI eval: without `--effort`, the agent runs at its frontmatter `effort` (what production runs), and the suite line says which");
+      else bad("AI eval: frontmatter effort", `exit ${fromFile.status} · effort seen «${effortFile}»: ${fromFile.out.trim().slice(0, 240)}`);
+      const noLever = bait("metered", { spec: { usage: metered.usage }, extra: ["--effort=low"] });
+      if (noLever.status === 1 && /effortArgs/.test(noLever.out)) ok("AI eval: `--effort` without `aiEval.effortArgs` is an error, not a run at the default effort");
+      else bad("AI eval: --effort needs effortArgs", `exit ${noLever.status}: ${noLever.out.trim().slice(0, 240)}`);
 
       const lenient = bait("lenient");
 

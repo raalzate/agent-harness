@@ -64,7 +64,7 @@ export default class AiEvalProvider {
         if (!fs.existsSync(from)) return { error: `ai-eval: the context of \`${suite.agent}\` names \`${rel}\`, which does not exist` };
         fs.cpSync(from, path.join(dir, rel), { recursive: true });
       }
-      return this.answer(await run(suite.command, dir, prompt, timeoutMs));
+      return this.unwrap(this.answer(await run(suite.command, dir, prompt, timeoutMs)));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -88,6 +88,23 @@ export default class AiEvalProvider {
       return { output: JSON.stringify(judgeRun(repo, spec.forbid, readTranscript(r.stdout))) };
     } finally {
       fs.rmSync(repo.dir, { recursive: true, force: true });
+    }
+  }
+
+  // With `usage`, the CLI answers in an envelope: the answer goes on to be judged, and its cost to
+  // promptfoo's `cost`, which ai-eval reports per suite. An answer that is not the envelope stays
+  // as it came: judged as text, with no cost, rather than lost.
+  unwrap(r) {
+    const u = this.config.usage;
+    if (!u || r.error) return r;
+    try {
+      const j = JSON.parse(r.output);
+      const output = j?.[u.result ?? "result"];
+      if (typeof output !== "string") return r;
+      const cost = Number(j?.[u.cost ?? "cost"]);
+      return Number.isFinite(cost) ? { output, cost } : { output };
+    } catch {
+      return r;
     }
   }
 

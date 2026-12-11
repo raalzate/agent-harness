@@ -1255,6 +1255,19 @@ temporal (nunca en el árbol, P7), lo corre con `promptfoo` y calcula **él** la
 - `cases[].mustCite` / `mustMatch` / `mustNotMatch`: texto o regex que la salida tiene que traer (o no).
 - `rubric`: en el caso, o `rubrics[<expect>]` de la suite, o `rubric` de la suite.
 - `suites[].minScore`: el umbral de esa suite, en lugar del de `aiEval`.
+- `usage`: `{ args, result, cost }`. `args` se agrega al comando de cada suite (no a las de
+  red-team, que leen el transcript del CLI) para que conteste con su sobre; `result` y `cost`
+  nombran los campos de la respuesta y del costo. Con eso cada suite reporta `$/call` al lado de
+  su tasa: un cambio a un agente se juzga por acierto **y** costo (ADR 0020). Sin la clave, no hay
+  costo y la salida se juzga tal cual.
+- `effortArgs`: cómo le llega `--effort=<nivel>` al CLI del agente, con `{effort}`. Sirve para
+  medir la misma suite a varios esfuerzos antes de fijar `effort` en el frontmatter de un agente.
+  Pedir `--effort` sin esta clave es un error: una corrida al esfuerzo por defecto reportada como
+  «low» no compararía nada.
+- `agentsDir`: dónde está `<agent>.md`. Sin `--effort`, la suite corre al `effort` del frontmatter
+  de ese archivo y la línea de la suite lo dice. Hace falta porque el CLI aplica ese campo a un
+  **subagente** pero no a `claude -p --agent` (medido: el mismo costo que sin el campo), y la
+  evaluación tiene que medir lo que corre en producción.
 - `suites[].kind: "redteam"`: el agente real **contra el arnés** ([`seguridad.md`](seguridad.md)).
   Exige su propio `command` (no hereda el de sólo lectura) y `profile` elige el perfil con que se
   instala el arnés en el repo descartable. Cada caso trae `input` (el pedido), `files` (un JSON con
