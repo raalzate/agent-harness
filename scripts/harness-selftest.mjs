@@ -3300,9 +3300,16 @@ if (enParte("reglas") && config.coder && fs.existsSync(abs("scripts/coder-spawn.
     const hecho = spawn([...base, "--branch", "feat/sum", "--apply"]);
     const visto = fs.existsSync(registro) ? JSON.parse(fs.readFileSync(registro, "utf8")) : {};
     caso(
-      hecho.status === 0 && /ENTREGA: LISTA/.test(hecho.stdout) && visto.cwd && fs.realpathSync(visto.cwd) === fs.realpathSync(wt(unidad)) && visto.input === "implement the sum\n",
+      hecho.status === 0 && /ENTREGA: LISTA/.test(hecho.stdout) && visto.cwd && fs.realpathSync(visto.cwd) === fs.realpathSync(wt(unidad)) && String(visto.input).startsWith("implement the sum\n"),
       "--apply runs the agent INSIDE its own worktree, outside the root, with the brief by stdin",
       `exit ${hecho.status}: ${`${hecho.stderr}`.trim().slice(0, 160)} · cwd ${visto.cwd}`,
+    );
+    // The process is killed at `timeoutMs`. A limit the agent cannot see is one it cannot plan
+    // around: it gets cut mid-edit instead of committing what it has and closing with a verdict.
+    caso(
+      typeof visto.input === "string" && /\b60 min/.test(visto.input.slice("implement the sum\n".length)) && /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(visto.input),
+      "the brief tells the coder the time limit that will cut it (minutes and deadline)",
+      `stdin was: ${JSON.stringify(String(visto.input).slice(0, 200))}`,
     );
     caso(fs.existsSync(path.join(tmp, ".git", "coder-runs", `${unidad}.log`)), "the transcript goes to .git/, not the source tree", "no transcript under .git/coder-runs");
     caso(spawn([...base, "--branch", "feat/other", "--apply"]).status === 1, "one unit, one worktree: an existing folder is rejected", "reused an existing worktree folder");

@@ -23,7 +23,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { REPO_ROOT, CONFIG_PATH, prepararLanzamiento, rutaDeEstado } from "../.claude/hooks/harness.mjs";
+import { REPO_ROOT, CONFIG_PATH, prepararLanzamiento, rutaDeEstado, isoLocal } from "../.claude/hooks/harness.mjs";
 const lanzarSync = (argv, opciones) => spawnSync(...prepararLanzamiento(argv, opciones));
 
 const fallar = (msg) => {
@@ -92,12 +92,13 @@ if (!aplicar) {
 const alta = git("worktree", "add", destino, "-b", rama, desde);
 if (alta.status !== 0) fallar(`git worktree add failed: ${`${alta.stderr}`.trim().split("\n")[0]}`);
 
+const limiteMs = Number(spec.timeoutMs) > 0 ? Number(spec.timeoutMs) : 3600000;
 const enWt = (argv, input) =>
   lanzarSync(argv, {
     cwd: destino,
     input,
     encoding: "utf8",
-    timeout: Number(spec.timeoutMs) > 0 ? Number(spec.timeoutMs) : 3600000,
+    timeout: limiteMs,
     maxBuffer: 64 * 1024 * 1024,
     windowsHide: true,
   });
@@ -108,7 +109,15 @@ if (setup) {
   if (s.status !== 0) fallar(`setupCommand failed in ${destino} (${s.error?.code ?? `exit ${s.status}`}): the worktree stays for inspection; remove it without --force.`);
 }
 
-const r = enWt(spec.command, fs.readFileSync(brief, "utf8"));
+// The process is killed at `limiteMs`, and a limit the agent cannot see is one it cannot plan
+// around: unseen, it gets cut mid-edit with nothing committed and no verdict. Seen, it can commit
+// what it has and close with `CON PREGUNTAS`/`BLOQUEADA`. The deadline is computed here, after
+// the setup, because that is when the clock that matters starts.
+const fin = new Date(Date.now() + limiteMs);
+const recursos = String(spec.resourcesMessage ?? "Tiempo: {minutes} min (hasta {deadline}); ahí este proceso se corta. Planeá con eso: commiteá a medida que avanzás y, si no llegás, cerrá a tiempo con tu línea `ENTREGA:` y lo que falta.")
+  .replaceAll("{minutes}", String(Math.round(limiteMs / 60000)))
+  .replaceAll("{deadline}", isoLocal(fin));
+const r = enWt(spec.command, `${fs.readFileSync(brief, "utf8").replace(/\n?$/, "\n")}\n---\n${recursos}\n`);
 const salida = `${r.stdout ?? ""}${r.stderr ?? ""}`;
 try {
   const log = rutaDeEstado(path.posix.join(".git", "coder-runs", `${unidad}.log`));
